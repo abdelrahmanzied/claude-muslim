@@ -6,6 +6,7 @@ import { audioUrl, filterReciters, readSurahs, type Reciter, type Surah } from '
 import { cbrStream } from '../../plugin/src/features/quran/segment-mp3.ts'
 import { AUDIO_LIMIT_BYTES, fileSize } from '../../plugin/src/features/quran/segments.ts'
 import { classifyRecording, timingRead, type RecordingSupport, type SurahProbe, type UnavailableReason } from '../../plugin/src/features/quran/support.ts'
+import { MAX_DEFERRED, MAX_DISAPPEARED_SHARE, RETRY_PAUSE_MS, afterFirstPass, afterRetryPass, disappeared, settleProbe, tooManyDisappeared } from './outage.ts'
 
 const API = 'https://www.mp3quran.net/api/v3'
 const DEFAULT_OUT = resolve('plugin/src/features/quran/reciter-support.ts')
@@ -17,23 +18,31 @@ const started = Date.now()
 const requests = { catalog: 0, head: 0, timings: 0, prefix: 0, retries: 0 }
 type RequestKind = 'catalog' | 'head' | 'timings' | 'prefix'
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))
+// A failed request keeps the last HTTP status it saw (null for a timeout, a reset or a bad body),
+// because only 404/410 say a file is gone (see outage.ts).
+class RequestError extends Error {
+  status: number | null
+  constructor(text: string, status: number | null) { super(text); this.status = status }
+}
+const statusOf = (error: unknown): number | null => error instanceof RequestError ? error.status : null
 const message = (error: unknown) => error instanceof Error ? `${error.message}${error.cause instanceof Error ? `: ${error.cause.message}` : ''}` : String(error)
 
 async function request<T>(kind: RequestKind, url: string, init: RequestInit, consume: (response: Response) => Promise<T>): Promise<T> {
-  let failure: unknown
+  let failure: unknown, status: number | null = null
   // Initial attempt plus three retries. A worker keeps its slot during backoff.
   for (let attempt = 0; attempt <= 3; attempt++) {
     if (attempt) { requests.retries++; await pause(500 * 2 ** (attempt - 1)) }
     requests[kind]++
     let response: Response | undefined
+    status = null
     try {
       response = await fetch(url, { ...init, headers: { 'User-Agent': USER_AGENT, 'Accept-Encoding': 'identity', ...init.headers }, signal: AbortSignal.timeout(TIMEOUT_MS) })
-      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      if (!response.ok) { status = response.status; throw new Error(`HTTP ${response.status}`) }
       return await consume(response)
     } catch (error) { failure = error }
     finally { if (response?.body && !response.bodyUsed) await response.body.cancel().catch(() => undefined) }
   }
-  throw new Error(`${kind} ${url}: ${message(failure)}`)
+  throw new RequestError(`${kind} ${url}: ${message(failure)}`, status)
 }
 
 const json = (kind: 'catalog' | 'timings', url: string) => request(kind, url, {}, response => response.json() as Promise<unknown>)
@@ -157,35 +166,69 @@ async function main(): Promise<void> {
   const rows = Array.isArray(reads) ? reads : (reads as { reads?: unknown } | null)?.reads
   if (!Array.isArray(rows) || !rows.length) throw new Error('Empty or invalid timing-read catalog; refusing to generate no-timing results')
   if (only) for (const key of only) if (!reciters.some(r => r.key === key)) throw new Error(`Unknown recording: ${key}`)
+  // An implausible share of the shipped recordings missing means a broken answer, not real removals.
+  if (!only && old) {
+    const shipped = Object.keys(old.catalog), live = reciters.map(r => r.key)
+    if (tooManyDisappeared(shipped, live)) throw new Error(`${disappeared(shipped, live).length} of ${shipped.length} shipped recordings are missing from the live catalog (limit ${MAX_DISAPPEARED_SHARE * 100}%). Refusing to write.`)
+  }
   const selected = reciters.filter(r => !only || only.has(r.key))
   if (only && out === DEFAULT_OUT && reciters.some(r => !only.has(r.key) && !old?.catalog[r.key])) throw new Error('A partial first run cannot replace the shipped catalog. Use --out /tmp/quran-support.ts, or run without --only.')
   const probes = new Map(selected.map(r => [r.key, {} as Record<number, SurahProbe>]))
   const readIds = new Map(selected.map(r => [r.key, timingRead(reads, r.server)]))
   const jobs = selected.flatMap(reciter => Array.from({ length: 114 }, (_, i) => ({ reciter, surah: i + 1 })))
-  let cursor = 0, done = 0, headFailures = 0, timingFailures = 0, prefixFailures = 0, unknownDurations = 0
+  type Job = (typeof jobs)[number]
+  let done = 0, headFailures = 0, timingFailures = 0, prefixFailures = 0, unknownDurations = 0
+  // The statuses of every request of one probe that failed after its retries.
+  async function probeSurah({ reciter, surah }: Job): Promise<{ probe: SurahProbe; failures: (number | null)[] }> {
+    const url = audioUrl(reciter, surah), probe: SurahProbe = { sizeBytes: null }, failures: (number | null)[] = []
+    try { probe.sizeBytes = await head(url) }
+    catch (error) { headFailures++; failures.push(statusOf(error)); console.warn(message(error)) }
+    const readId = readIds.get(reciter.key)!
+    if (probe.sizeBytes !== null && probe.sizeBytes >= AUDIO_LIMIT_BYTES && readId !== null) {
+      try { probe.timings = await json('timings', `${API}/ayat_timing?surah=${surah}&read=${readId}`) }
+      catch (error) { timingFailures++; failures.push(statusOf(error)); console.warn(message(error)) }
+      try { probe.durationMs = await duration(url, probe.sizeBytes) }
+      catch (error) { prefixFailures++; failures.push(statusOf(error)); probe.durationMs = null; console.warn(message(error)) }
+      if (probe.durationMs === null) unknownDurations++
+    }
+    return { probe, failures }
+  }
+  async function pool(items: Job[], work: (job: Job) => Promise<void>, halt: () => boolean = () => false): Promise<void> {
+    let cursor = 0
+    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+      for (;;) {
+        const job = items[cursor++]
+        if (!job || halt()) return
+        await work(job)
+      }
+    }))
+  }
+  // A full run never lets a failure that is not a 404/410 become `unreachable`: the probe waits for
+  // one more pass after the scan. A partial --only audit keeps the single pass and reports as before.
+  const deferred: Job[] = []
   console.log(`Checking ${selected.length} recordings × 114 surahs (${jobs.length} HEAD probes); concurrency ${CONCURRENCY}.`)
   const progress = setInterval(() => console.log(`Progress ${done}/${jobs.length}; HEAD failures ${headFailures}; requests ${requests.catalog + requests.head + requests.timings + requests.prefix}`), 20000)
   try {
-    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-      for (;;) {
-        const job = jobs[cursor++]
-        if (!job) return
-        const { reciter, surah } = job, url = audioUrl(reciter, surah)
-        const probe: SurahProbe = { sizeBytes: null }
-        try { probe.sizeBytes = await head(url) }
-        catch (error) { headFailures++; console.warn(message(error)) }
-        const readId = readIds.get(reciter.key)!
-        if (probe.sizeBytes !== null && probe.sizeBytes >= AUDIO_LIMIT_BYTES && readId !== null) {
-          try { probe.timings = await json('timings', `${API}/ayat_timing?surah=${surah}&read=${readId}`) }
-          catch (error) { timingFailures++; console.warn(message(error)) }
-          try { probe.durationMs = await duration(url, probe.sizeBytes) }
-          catch (error) { prefixFailures++; probe.durationMs = null; console.warn(message(error)) }
-          if (probe.durationMs === null) unknownDurations++
-        }
-        probes.get(reciter.key)![surah] = probe
-        done++
-      }
-    }))
+    await pool(jobs, async job => {
+      const { probe, failures } = await probeSurah(job)
+      probes.get(job.reciter.key)![job.surah] = probe
+      if (!only && settleProbe(failures) === 'retry') deferred.push(job)
+      done++
+    }, () => deferred.length > MAX_DEFERRED)
+    const first = afterFirstPass(deferred.length)
+    if (first === 'abort') throw new Error(`More than ${MAX_DEFERRED} probes failed for reasons other than 404/410: the source looks down. Nothing was written.`)
+    if (first === 'retry') {
+      console.log(`${deferred.length} probes failed without a 404/410; asking them again in ${RETRY_PAUSE_MS / 1000}s.`)
+      await pause(RETRY_PAUSE_MS)
+      const still: string[] = []
+      await pool(deferred, async job => {
+        const { probe, failures } = await probeSurah(job)
+        probes.get(job.reciter.key)![job.surah] = probe
+        if (settleProbe(failures) === 'retry') still.push(`${job.reciter.key} surah ${job.surah}`)
+      })
+      if (afterRetryPass(still.length) === 'abort') throw new Error(`${still.length} probes still fail after the extra pass (${still.slice(0, 10).join(', ')}${still.length > 10 ? ', …' : ''}). This is not a 404/410, so it is not recorded as unreachable. Nothing was written.`)
+      console.log('The extra pass settled every probe.')
+    }
   } finally { clearInterval(progress) }
   const scanned = Object.fromEntries(selected.map(r => [r.key, classifyRecording(r, readIds.get(r.key)!, probes.get(r.key)!)]))
   summary(scanned, old?.catalog)

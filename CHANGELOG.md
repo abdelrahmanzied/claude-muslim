@@ -3,6 +3,7 @@
 ## 0.1.2
 
 - Thikr: while a prayer's countdown is open (with a saved city), each turn opens with the call to pray, «حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د», for its reading time, then the usual phrases begin. On Fridays Dhuhr reads «الجمعة». Salawat and istighfar modes show it first and then hold their phrase. Nothing changes outside the countdown.
+- Quran: the reciter list, and which surahs play for each reciter, are now checked against MP3Quran every week, and each change comes out as its own small update.
 
 ## 0.1.1
 

@@ -15,6 +15,10 @@ if [ ! -d plugin/.claude-plugin/types ]; then
   echo "pre-push: plugin/.claude-plugin/types is missing; load the mod in Claude Code once to write it." >&2
   exit 1
 fi
+if [ "$(node -p 'Number(process.versions.node.split(".")[0])' 2>/dev/null || echo 0)" -lt 24 ]; then
+  echo "pre-push: Node 24 or newer is required (the script tests run TypeScript directly)." >&2
+  exit 1
+fi
 if [ ! -d node_modules/typescript ]; then
   echo "pre-push: TypeScript is not installed; run npm install once." >&2
   exit 1

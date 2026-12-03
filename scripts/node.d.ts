@@ -15,3 +15,17 @@ declare module 'node:path' {
 declare module 'node:url' {
   export function pathToFileURL(path: string): URL
 }
+declare module 'node:test' {
+  export function test(name: string, run: () => void | Promise<void>): void
+}
+declare module 'node:assert/strict' {
+  const assert: {
+    equal(actual: unknown, expected: unknown, message?: string): void
+    deepEqual(actual: unknown, expected: unknown, message?: string): void
+    ok(value: unknown, message?: string): void
+    match(text: string, pattern: RegExp, message?: string): void
+    doesNotMatch(text: string, pattern: RegExp, message?: string): void
+    throws(run: () => unknown, expected?: RegExp): void
+  }
+  export default assert
+}
