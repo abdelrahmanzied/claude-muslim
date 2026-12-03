@@ -6,7 +6,9 @@
     "test": "claude plugin test plugin",
     "validate": "claude plugin validate . && claude plugin validate plugin",
     "license": "node -e \"const f=require('fs');if(!f.readFileSync('LICENSE').equals(f.readFileSync('plugin/LICENSE'))){console.error('LICENSE and plugin/LICENSE differ');process.exit(1)}\"",
-    "check": "npm run license && npm run validate && npm run test && npm run typecheck"
+    "test:scripts": "node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"scripts/quran/*.test.ts\"",
+    "typecheck:scripts": "tsc -p scripts",
+    "check": "npm run license && npm run validate && npm run test && npm run test:scripts && npm run typecheck && npm run typecheck:scripts"
   },
   "devDependencies": {
     "typescript": "^5.9.3"

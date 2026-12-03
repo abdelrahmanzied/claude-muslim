@@ -17,7 +17,7 @@ Only `plugin/` is installed (`.claude-plugin/marketplace.json` has `source: "./p
 - Each feature folder pairs an `install.tsx` (hooks, atoms, the engine runner; the only place `$` is used) with pure modules (logic, data, models, SVG/HTML builders, `demo.ts`, `help.ts`) that tests import directly.
 - Desktop pictures are Client modules that draw a model the hooks build: the Muslim pane (`muslim-pane/client.tsx`), the athkar reader (`athkar/reader.tsx`, `card.tsx`) and the athan card (`salah/athan-card.tsx`). The terminal gets its own fallback: text, or the athkar frame.
 - Features never import each other. Cross-feature links are transient module signals in `plugin/src/shared/`: `panel/signal.ts` (each feature connects what the Muslim pane shows and what it may start; the pane only calls them), `demo/signal.ts` (the shared demo starts each feature's demo). Shared pure helpers: `pray/` (prayer-day bounds, names, the prayer line), `card/` (card shell and input), `color/`, `arabic/` (terminal shaping), `font/`, `icon/`, `picker/`, `scroll/`, `quran-avatar/`, and per-topic data such as `athkar/` and `thikr/`.
-- Runtime assets the mod reads (fonts, the athan photo, the Quran player catalog and reciter support table) live inside `plugin/src/features/<feature>/`. `scripts/quran/support.ts` is a dev-only Node 24 tool that regenerates `plugin/src/features/quran/reciter-support.ts` and `catalog-data.ts` beside it (see `docs/features/quran/quran-catalog.md`).
+- Runtime assets the mod reads (fonts, the athan photo, the Quran player catalog and reciter support table) live inside `plugin/src/features/<feature>/`. `scripts/quran/support.ts` is a dev-only Node 24 tool that regenerates `plugin/src/features/quran/reciter-support.ts` and `catalog-data.ts` beside it; `.github/workflows/quran-refresh.yml` runs it weekly and opens a pull request for review, with `scripts/quran/outage.ts` (outage guard) and `refresh-notes.ts` (CHANGELOG note, PR text) beside it, tested by `npm run test:scripts` (see `docs/features/quran/quran-catalog.md`).
 
 ## Rules
 
@@ -60,13 +60,15 @@ npm install                     # once: TypeScript for tsc
 git config core.hooksPath .githooks   # once per clone: pre-push runs npm run check
 npm run check                   # before committing: everything below
 npm test                        # claude plugin test plugin: every *.test.ts(x) under plugin/
+npm run test:scripts            # node --test on scripts/quran/*.test.ts (Node 24)
 npm run validate                # claude plugin validate . && claude plugin validate plugin
 npm run typecheck               # tsc -p .
+npm run typecheck:scripts       # tsc -p scripts
 claude --plugin-dir plugin      # run your copy in a terminal session
 ```
 
 `claude plugin test` takes only the mod folder and runs every test in it; it cannot run a single file or test.
 
-`npm run check` runs a `LICENSE` / `plugin/LICENSE` equality check, `claude plugin validate .` and `claude plugin validate plugin`, `claude plugin test plugin` and `tsc -p .` (TypeScript is a dev dependency: `npm install` once). The pre-push hook runs it too; enable it once per clone with `git config core.hooksPath .githooks`. CI (`.github/workflows/ci.yml`, job `check`) runs `npm run check` on every pull request and on pushes to `main`, with Claude Code pinned by `CLAUDE_CODE_VERSION`. The API types `tsc` needs come from the built-in `/plugin-authoring` skill's types file, which Claude Code writes with no login; raise the pin when the mod needs a newer Claude Code.
+`npm run check` runs a `LICENSE` / `plugin/LICENSE` equality check, `claude plugin validate .` and `claude plugin validate plugin`, `claude plugin test plugin`, the script tests (`npm run test:scripts`), `tsc -p .` and `tsc -p scripts` (TypeScript is a dev dependency: `npm install` once). The pre-push hook runs it too; enable it once per clone with `git config core.hooksPath .githooks`. CI (`.github/workflows/ci.yml`, job `check`) runs `npm run check` on every pull request, on pushes to `main` and on `workflow_dispatch` (the Quran refresh workflow starts it on its branch), with Claude Code pinned by `CLAUDE_CODE_VERSION`. The API types `tsc` needs come from the built-in `/plugin-authoring` skill's types file, which Claude Code writes with no login; raise the pin when the mod needs a newer Claude Code.
 
 API reference: `plugin/.claude-plugin/types/claude-code/index.d.ts` (written by Claude Code on load; grep for the event or noun).

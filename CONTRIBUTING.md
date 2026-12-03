@@ -14,6 +14,7 @@ Thank you for helping.
 - **Design:** follow [DESIGN.md](DESIGN.md) and the feature's docs in `docs/features/<feature>/`, and update them with your change.
 - **Commits:** `feat:`, `fix:`, `content:` (religious text), `refactor:`, `docs:`, `chore:`.
 - **Pull request:** `npm run check` passes, a user-facing note in the top version section of [CHANGELOG.md](CHANGELOG.md), and the version in `plugin.json` unchanged.
+- **Quran data:** `catalog-data.ts` and `reciter-support.ts` in `plugin/src/features/quran/` are generated. Never edit them by hand; a weekly workflow opens the pull request when MP3Quran changes (see [quran-catalog.md](docs/features/quran/quran-catalog.md#automatic-support-refresh)). Review it like any other.
 - Contributions are released under the [MIT License](LICENSE).
 
 ## Setup
@@ -24,7 +25,7 @@ git config core.hooksPath .githooks
 npm run check
 ```
 
-The plugin is in `plugin/`; everything else is for development. `npm run check` needs `plugin/.claude-plugin/types/`, which Claude Code writes when it loads the mod, so load it once first. CI runs the same `npm run check` on every pull request.
+The plugin is in `plugin/`; everything else is for development. `npm run check` also runs the tests of the developer scripts in `scripts/`, which need Node 24 (CI uses it too). `npm run check` needs `plugin/.claude-plugin/types/`, which Claude Code writes when it loads the mod, so load it once first. CI runs the same `npm run check` on every pull request.
 
 ## Run your copy
 

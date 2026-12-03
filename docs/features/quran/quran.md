@@ -29,7 +29,7 @@ Repeat is one of three session states: off, `surah` or `segment` (`PluginState['
 
 Stop leaves repeat on; manual navigation never triggers it.
 
-Explicit number/name picks, including slash commands and Client posts, refuse a known unavailable surah with «هذه السورة غير متاحة لهذا القارئ. اختر سورة أخرى أو قارئًا آخر.» using the existing dim pane/command error path. The check runs before any audio, size, timing, Range or duration request. Startup repairs restored selection without fetching recording metadata or resuming audio; pane rendering uses the same fallback read-only, and actions repair state before playback. Existing runtime size checks, timing errors and `CLIP_ERROR` remain necessary because the shipped catalog can become stale. Automatic support-catalog refresh is tracked in [issue #13](https://github.com/abdelrahmanzied/claude-muslim/issues/13).
+Explicit number/name picks, including slash commands and Client posts, refuse a known unavailable surah with «هذه السورة غير متاحة لهذا القارئ. اختر سورة أخرى أو قارئًا آخر.» using the existing dim pane/command error path. The check runs before any audio, size, timing, Range or duration request. Startup repairs restored selection without fetching recording metadata or resuming audio; pane rendering uses the same fallback read-only, and actions repair state before playback. Existing runtime size checks, timing errors and `CLIP_ERROR` remain necessary because the shipped catalog can become stale. A weekly workflow refreshes the shipped catalog and support metadata and opens a pull request for review ([Automatic support refresh](quran-catalog.md#automatic-support-refresh)); between refreshes the runtime checks still apply.
 
 ## Commands
 
@@ -54,7 +54,7 @@ Replies are short except the requested catalog/help. Recording preparation and p
 - Build-time reciters: `https://www.mp3quran.net/api/v3/reciters?language=ar`, filtered by `filterReciters`.
 - Build-time authored surah names: `https://www.mp3quran.net/api/v3/suwar?language=ar` (114), validated and ordered by `readSurahs`.
 
-These two endpoints are used only by `scripts/quran/support.ts`, never by the installed plugin. Runtime network access is limited to audio, size/Range/duration probes and ayah timing:
+These two endpoints are used only by `scripts/quran/support.ts` (by hand and in the weekly refresh workflow), never by the installed plugin. Runtime network access is limited to audio, size/Range/duration probes and ayah timing:
 
 - Matching timing read: `https://www.mp3quran.net/api/v3/ayat_timing/reads`, resolved by exact `folder_url` equality with the selected recording server.
 - Ayah timing: `https://www.mp3quran.net/api/v3/ayat_timing?surah=<surah>&read=<timingReadId>`.
@@ -119,7 +119,7 @@ Tajawal Regular and Bold (google/fonts, OFL in `plugin/src/shared/font/fonts/OFL
 
 [Quran design](quran-design.md): the player drawn inside the Muslim pane's Quran card, the desktop-only sentence on other surfaces; storage exception and surface fallback.
 
-[Recording catalogs](quran-catalog.md): developer support audit, generated availability metadata, the shipped availability behavior, accepted v1 timing drift, and automatic support refresh tracked in issue #13.
+[Recording catalogs](quran-catalog.md): developer support audit, generated availability metadata, the shipped availability behavior, accepted v1 timing drift, and the weekly automatic support refresh (the workflow, its outage guard and the pull request it opens).
 
 ## Files
 
