@@ -1,14 +1,15 @@
 // Developer tool only: Node 24. Reads the shipped Quran data before and after a refresh and writes the
-// CHANGELOG bullet (into CHANGELOG.md) and the pull request body. The comparison is refresh-notes.ts.
+// CHANGELOG bullet (into CHANGELOG.md), the version it belongs to (into plugin.json and constants.ts) and
+// the pull request body. The comparison is refresh-notes.ts.
 //   node --experimental-strip-types scripts/quran/refresh-notes-cli.ts --old <dir> --new <dir> \
-//     --changelog CHANGELOG.md --tags <file> --entry-out <file> --body-out <file> [--issue 13]
+//     --changelog CHANGELOG.md --plugin <plugin folder> --tags <file> --version-out <file> --body-out <file> [--issue 13]
 // <dir> holds catalog-data.ts and reciter-support.ts. <file> for --tags lists one git tag per line.
 import { readFile, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { changelogEntry, compare, pullRequestBody, updateChangelog, type Snapshot } from './refresh-notes.ts'
+import { changelogEntry, compare, pullRequestBody, setVersion, updateChangelog, type Snapshot } from './refresh-notes.ts'
 
-const USAGE = 'Usage: refresh-notes-cli.ts --old <dir> --new <dir> --changelog <file> --tags <file> --entry-out <file> --body-out <file> [--issue <n>]'
+const USAGE = 'Usage: refresh-notes-cli.ts --old <dir> --new <dir> --changelog <file> --plugin <dir> --tags <file> --version-out <file> --body-out <file> [--issue <n>]'
 
 function flags(): Record<string, string> {
   const values: Record<string, string> = {}
@@ -18,7 +19,7 @@ function flags(): Record<string, string> {
     if (!name?.startsWith('--') || !value) throw new Error(USAGE)
     values[name.slice(2)] = value
   }
-  for (const required of ['old', 'new', 'changelog', 'tags', 'entry-out', 'body-out']) if (!values[required]) throw new Error(USAGE)
+  for (const required of ['old', 'new', 'changelog', 'plugin', 'tags', 'version-out', 'body-out']) if (!values[required]) throw new Error(USAGE)
   return values
 }
 
@@ -36,16 +37,18 @@ async function main(): Promise<void> {
   if (!Number.isSafeInteger(issue) || issue < 1) throw new Error('--issue must be a positive number')
   const changes = compare(await load(args.old!), await load(args.new!))
   const entry = changelogEntry(changes)
-  let version: string | null = null, opened = false
-  if (entry) {
-    const tags = (await readFile(resolve(args.tags!), 'utf8')).split('\n').filter(Boolean)
-    const updated = updateChangelog(await readFile(resolve(args.changelog!), 'utf8'), entry, tags)
-    await writeFile(resolve(args.changelog!), updated.text, 'utf8')
-    version = updated.version; opened = updated.opened
-  }
-  await writeFile(resolve(args['entry-out']!), entry ? entry + '\n' : '', 'utf8')
-  await writeFile(resolve(args['body-out']!), pullRequestBody(changes, { issue, entry, version, opened }), 'utf8')
-  console.log(entry ? `CHANGELOG ${opened ? 'new section' : 'section'} ${version}: ${entry}` : 'No user-facing change: CHANGELOG.md left as it is.')
+  const tags = (await readFile(resolve(args.tags!), 'utf8')).split('\n').filter(Boolean)
+  const { text, version, opened, waiting } = updateChangelog(await readFile(resolve(args.changelog!), 'utf8'), entry, tags)
+  const versioned = await Promise.all(['.claude-plugin/plugin.json', 'src/constants.ts'].map(async name => {
+    const path = resolve(args.plugin!, name)
+    return { path, text: setVersion(await readFile(path, 'utf8'), version) }
+  }))
+  // Everything is computed before the first write, so an error leaves the files as they were.
+  for (const file of versioned) await writeFile(file.path, file.text, 'utf8')
+  await writeFile(resolve(args.changelog!), text, 'utf8')
+  await writeFile(resolve(args['version-out']!), version + '\n', 'utf8')
+  await writeFile(resolve(args['body-out']!), pullRequestBody(changes, { issue, version, opened, waiting }), 'utf8')
+  console.log(`CHANGELOG ${opened ? 'new section' : 'section'} ${version}: ${entry}`)
 }
 
 try { await main() }

@@ -1,7 +1,8 @@
 # Weekly refresh of the shipped Quran reciter data (issue #13, docs/features/quran/quran-catalog.md).
 # It runs scripts/quran/support.ts against MP3Quran. When the data changed it rebuilds the branch
-# chore/quran-refresh from main, adds the CHANGELOG note, and opens (or updates) a pull request.
-# It never merges and never pushes to main. Needs the repository setting "Allow GitHub Actions to
+# chore/quran-refresh from main, adds the CHANGELOG note, sets the fix version it belongs to, and opens
+# (or updates) a pull request. It never merges and never pushes to main; after the maintainer merges,
+# quran-release.yml tags and releases that version. Needs the repository setting "Allow GitHub Actions to
 # create and approve pull requests" (Settings > Actions > General > Workflow permissions).
 name: Quran refresh
 
@@ -67,7 +68,7 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Write the CHANGELOG note and the pull request text
+      - name: Write the CHANGELOG note, the version and the pull request text
         if: steps.diff.outputs.changed == 'true'
         run: |
           set -euo pipefail
@@ -76,8 +77,9 @@ jobs:
             --old "$RUNNER_TEMP/quran-old" \
             --new "$DATA_DIR" \
             --changelog CHANGELOG.md \
+            --plugin plugin \
             --tags "$RUNNER_TEMP/tags.txt" \
-            --entry-out "$RUNNER_TEMP/changelog-entry.md" \
+            --version-out "$RUNNER_TEMP/version.txt" \
             --body-out "$RUNNER_TEMP/pr-body.md" \
             --issue "$ISSUE"
 
@@ -86,10 +88,10 @@ jobs:
         if: steps.diff.outputs.changed == 'true'
         run: |
           set -euo pipefail
-          # Only the two data files and the CHANGELOG may differ from main.
+          # Only the two data files, the CHANGELOG and the version may differ from main.
           while IFS= read -r path; do
             case "$path" in
-              "$DATA_DIR/catalog-data.ts" | "$DATA_DIR/reciter-support.ts" | CHANGELOG.md) ;;
+              "$DATA_DIR/catalog-data.ts" | "$DATA_DIR/reciter-support.ts" | CHANGELOG.md | plugin/.claude-plugin/plugin.json | plugin/src/constants.ts) ;;
               *) echo "::error::Unexpected change in the working tree: $path"; exit 1 ;;
             esac
           done < <(git status --porcelain --untracked-files=all | cut -c4-)
@@ -97,8 +99,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git switch -C "$BRANCH"
-          git add -- "$DATA_DIR/catalog-data.ts" "$DATA_DIR/reciter-support.ts" CHANGELOG.md
-          printf '%s\n\n%s\n' 'chore(quran): refresh the reciter data from MP3Quran' "Refs #$ISSUE" > "$RUNNER_TEMP/commit-message.txt"
+          git add -- "$DATA_DIR/catalog-data.ts" "$DATA_DIR/reciter-support.ts" CHANGELOG.md plugin/.claude-plugin/plugin.json plugin/src/constants.ts
+          printf '%s\n\n%s\n' "chore(quran): refresh the reciter data, release $(cat "$RUNNER_TEMP/version.txt")" "Refs #$ISSUE" > "$RUNNER_TEMP/commit-message.txt"
           git commit --file "$RUNNER_TEMP/commit-message.txt"
 
           # Same files as the branch already on GitHub: nothing to push, nothing to run again.
@@ -129,15 +131,17 @@ jobs:
           PUSHED: ${{ steps.commit.outputs.push }}
         run: |
           set -euo pipefail
+          title="chore(quran): refresh the reciter data, release $(cat "$RUNNER_TEMP/version.txt")"
           number="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
           if [[ -n "$number" ]]; then
-            gh pr edit "$number" --body-file "$RUNNER_TEMP/pr-body.md"
+            gh pr edit "$number" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md" \
+              --add-assignee abdelrahmanzied --add-label enhancement --add-label quran
             echo "created=false" >> "$GITHUB_OUTPUT"
             echo "Updated pull request #$number (branch pushed: $PUSHED)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if ! gh pr create --base main --head "$BRANCH" \
-              --title 'chore(quran): refresh the reciter data from MP3Quran' \
+              --title "$title" \
               --body-file "$RUNNER_TEMP/pr-body.md" \
               --assignee abdelrahmanzied --label enhancement --label quran \
               > "$RUNNER_TEMP/pr-create.out" 2> "$RUNNER_TEMP/pr-create.err"; then

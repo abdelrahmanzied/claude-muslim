@@ -14,7 +14,7 @@ Thank you for helping.
 - **Design:** follow [DESIGN.md](DESIGN.md) and the feature's docs in `docs/features/<feature>/`, and update them with your change.
 - **Commits:** `feat:`, `fix:`, `content:` (religious text), `refactor:`, `docs:`, `chore:`.
 - **Pull request:** `npm run check` passes, a user-facing note in the top version section of [CHANGELOG.md](CHANGELOG.md), and the version in `plugin.json` unchanged.
-- **Quran data:** `catalog-data.ts` and `reciter-support.ts` in `plugin/src/features/quran/` are generated. Never edit them by hand; a weekly workflow opens the pull request when MP3Quran changes (see [quran-catalog.md](docs/features/quran/quran-catalog.md#automatic-support-refresh)). Review it like any other.
+- **Quran data:** `catalog-data.ts` and `reciter-support.ts` in `plugin/src/features/quran/` are generated. Never edit them by hand; a weekly workflow opens the pull request when MP3Quran changes, with its own version, and merging it releases that version (see [quran-catalog.md](docs/features/quran/quran-catalog.md#automatic-support-refresh)). Review it like any other.
 - Contributions are released under the [MIT License](LICENSE).
 
 ## Setup

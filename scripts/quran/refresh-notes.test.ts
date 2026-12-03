@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Reciter } from '../../plugin/src/features/quran/catalog.ts'
 import type { RecordingSupport, UnavailableReason } from '../../plugin/src/features/quran/support.ts'
-import { LIST_CAP, ROWS_CAP, changelogEntry, compare, escapeText, pullRequestBody, updateChangelog, type Snapshot } from './refresh-notes.ts'
+import { LIST_CAP, ROWS_CAP, changelogEntry, compare, escapeText, pullRequestBody, setVersion, updateChangelog, type Snapshot } from './refresh-notes.ts'
 
 const reciter = (id: number, name = `Reader ${id}`, suffix = 'Murattal', server = `https://cdn.example.net/r${id}/`): Reciter =>
   ({ key: `${id}:${id}`, name, label: `${name} — ${suffix}`, server })
@@ -15,15 +15,14 @@ const snapshot = (reciters: Reciter[], gone: Record<string, Record<number, Unava
   support: Object.fromEntries(reciters.map(r => [r.key, support(r, gone[r.key] ?? {})])),
 })
 const ten = Array.from({ length: 10 }, (_, i) => reciter(i + 1))
-const context = { issue: 13, entry: 'x', version: '0.1.2', opened: false }
+const context = { issue: 13, version: '0.1.2', opened: false, waiting: 1 }
 
-test('nothing changed: no changes, no note, an honest body', () => {
+test('no recording or surah changed: an honest note and body', () => {
   const same = compare(snapshot(ten), snapshot(ten))
-  assert.equal(changelogEntry(same), null)
+  assert.equal(changelogEntry(same), 'Quran: refreshed the reciter data; the list of recordings is the same.')
   assert.deepEqual([same.added, same.removed, same.renamed, same.availability], [[], [], [], []])
-  const body = pullRequestBody(same, { issue: 13, entry: null, version: null, opened: false })
+  const body = pullRequestBody(same, context)
   assert.match(body, /No recording or surah changed/)
-  assert.match(body, /No user-facing note needed/)
   assert.doesNotMatch(body, /undefined|NaN/)
 })
 
@@ -78,15 +77,15 @@ test('availability of a new recording is not a change of the others', () => {
   assert.deepEqual(changes.added.map(r => [r.key, r.playable, r.whole, r.split, r.unavailable, r.reasons]), [['11:11', 112, 112, 0, 2, { 'no-timing': 2 }]])
 })
 
-test('a change nobody sees (sizes, a new server, surah names) writes no CHANGELOG note', () => {
+test('a change nobody sees (sizes, a new server, surah names) still gets a note, as it is released too', () => {
   const base = snapshot(ten)
   const sized = { ...base, support: { ...base.support, '4:4': { ...base.support['4:4']!, split: { 2: 99 } } } }
   const quiet = compare(snapshot(ten), sized)
   assert.equal(quiet.dataOnly, 1)
-  assert.equal(changelogEntry(quiet), null)
+  assert.equal(changelogEntry(quiet), 'Quran: updated audio file details for 1 recording; the list of recordings and surahs is the same.')
   const moved = compare(snapshot(ten), snapshot([reciter(1, 'Reader 1', 'Murattal', 'https://cdn.example.net/new/'), ...ten.slice(1)]))
   assert.equal(moved.moved.length, 1)
-  assert.equal(changelogEntry(moved), null)
+  assert.match(changelogEntry(moved), /^Quran: updated audio file details for 1 recording;/)
   const named = snapshot(ten); named.surahs = [{ id: 1, name: 'الفاتحة' }, { id: 2, name: 'سورة البقرة' }]
   assert.equal(compare(snapshot(ten), named).surahNames, 1)
 })
@@ -97,6 +96,7 @@ test('the top section is untagged: the bullet goes at its end', () => {
   const result = updateChangelog(log, 'Quran: note.', ['v0.1.0', 'v0.1.1'])
   assert.equal(result.version, '0.1.2')
   assert.equal(result.opened, false)
+  assert.equal(result.waiting, 2)
   assert.equal(result.text, ['# Changelog', '', '## 0.1.2', '', '- First.', '- Second.', '- Quran: note.', '', '## 0.1.1', '', '- Old.', ''].join('\n'))
 })
 
@@ -104,6 +104,7 @@ test('the top section is tagged: a new section with the right-most number plus o
   const result = updateChangelog(log, 'Quran: note.', ['v0.1.0', 'v0.1.1', 'v0.1.2'])
   assert.equal(result.version, '0.1.3')
   assert.equal(result.opened, true)
+  assert.equal(result.waiting, 0)
   assert.equal(result.text, ['# Changelog', '', '## 0.1.3', '', '- Quran: note.', '', '## 0.1.2', '', '- First.', '- Second.', '', '## 0.1.1', '', '- Old.', ''].join('\n'))
   assert.equal(updateChangelog('# C\n\n## 0.9.9\n\n- a\n', 'n', ['v0.9.9']).version, '0.9.10')
 })
@@ -139,7 +140,7 @@ test('the pull request body follows the template and has the per-recording table
   const next = [reciter(1, 'Reader One'), ...ten.slice(2), reciter(11, 'Ali', 'Hafs')]
   const gone = { '11:11': { 3: 'no-timing', 4: 'no-timing', 5: 'unreachable' } as Record<number, UnavailableReason> }
   const changes = compare(snapshot(ten), snapshot(next, gone))
-  const body = pullRequestBody(changes, { issue: 13, entry: 'e', version: '0.1.3', opened: true })
+  const body = pullRequestBody(changes, { issue: 13, version: '0.1.3', opened: true, waiting: 0 })
   assert.match(body, /^Refs #13\n/)
   assert.doesNotMatch(body, /Closes/)
   assert.match(body, /## What changed/)
@@ -149,8 +150,19 @@ test('the pull request body follows the template and has the per-recording table
   assert.match(body, /### Removed recordings \(1\)/)
   assert.match(body, /### Renamed recordings \(1\)/)
   assert.match(body, /a new section 0\.1\.3, because the previous top version is tagged/)
-  assert.match(body, /- \[x\] The version unchanged/)
+  assert.match(body, /- \[x\] The version set to 0\.1\.3/)
+  assert.match(body, /Merging this releases 0\.1\.3/)
+  assert.doesNotMatch(body, /already waiting/)
+  assert.match(pullRequestBody(changes, { ...context, waiting: 2 }), /also ships the 2 notes already waiting under 0\.1\.2/)
   assert.doesNotMatch(body, /undefined|NaN|\b0 new/)
+})
+
+test('the version is set in plugin.json and constants.ts and nothing else moves', () => {
+  assert.equal(setVersion('{\n  "name": "muslim",\n  "version": "0.1.1",\n  "x": "0.1.1"\n}\n', '0.1.2'), '{\n  "name": "muslim",\n  "version": "0.1.2",\n  "x": "0.1.1"\n}\n')
+  assert.equal(setVersion("export const PLUGIN = 'muslim'\nexport const VERSION = '0.1.9'\n", '0.1.10'), "export const PLUGIN = 'muslim'\nexport const VERSION = '0.1.10'\n")
+  assert.throws(() => setVersion('{}', '0.1.2'), /exactly one/)
+  assert.throws(() => setVersion('"version": "0.1.1" "version": "0.1.1"', '0.1.2'), /exactly one/)
+  assert.throws(() => setVersion('"version": "0.1.1"', '0.1'), /Not a version/)
 })
 
 test('very long tables stop at the row cap', () => {

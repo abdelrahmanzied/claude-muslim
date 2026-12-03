@@ -1,0 +1,51 @@
+# Releases a merged Quran refresh (docs/features/quran/quran-catalog.md). It runs only when the pull
+# request of quran-refresh.yml (branch chore/quran-refresh of this repository) is merged: it tags the
+# merge commit with the version that pull request set and publishes the GitHub release with that
+# version's CHANGELOG notes. Every other release stays by hand.
+name: Quran release
+
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.ref == 'chore/quran-refresh'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the merge commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Tag and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version plugin/.claude-plugin/plugin.json)"
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::plugin.json has no usable version"; exit 1
+          fi
+          if ! grep -qxF "export const VERSION = '$version'" plugin/src/constants.ts; then
+            echo "::error::constants.ts and plugin.json have different versions"; exit 1
+          fi
+          if [[ "$(grep -m1 '^## ' CHANGELOG.md)" != "## $version" ]]; then
+            echo "::error::The top CHANGELOG section is not $version"; exit 1
+          fi
+          if git ls-remote --exit-code origin "refs/tags/v$version" > /dev/null; then
+            echo "::error::v$version is already tagged: release this merge by hand under the next version"; exit 1
+          fi
+          awk -v top="## $version" '$0 == top { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          # Creates the tag on the merge commit together with the release.
+          gh release create "v$version" --target "$(git rev-parse HEAD)" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md"
+          echo "Released v$version." >> "$GITHUB_STEP_SUMMARY"

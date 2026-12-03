@@ -107,8 +107,9 @@ export function compare(old: Snapshot, next: Snapshot): Changes {
   return changes
 }
 
-// What the user sees changed: recordings and surahs. Nothing else belongs in the CHANGELOG.
-export function changelogEntry(changes: Changes): string | null {
+// One bullet for every refresh, because every refresh is released: recordings and surahs a user sees
+// first; when only file details changed, it says that instead.
+export function changelogEntry(changes: Changes): string {
   const parts: string[] = []
   if (changes.added.length) {
     parts.push(`${plural(changes.added.length, 'new recording')} (${changes.total} in all): ${capped(changes.added.map(r => quoted(r.label)), LIST_CAP)}.`)
@@ -127,15 +128,19 @@ export function changelogEntry(changes: Changes): string | null {
   if (gained) surahs.push(`${plural(gained, 'surah')} became available (in ${plural(became.length, 'recording')})`)
   if (dropped) surahs.push(`${plural(dropped, 'surah')} became unavailable (in ${plural(lost.length, 'recording')})`)
   if (surahs.length) parts.push(`Among the existing recordings, ${surahs.join(' and ')}.`)
-  return parts.length ? `Quran: ${parts.join(' ')}` : null
+  if (!parts.length) {
+    const details = changes.dataOnly + changes.moved.length
+    parts.push(details ? `updated audio file details for ${plural(details, 'recording')}; the list of recordings and surahs is the same.` : 'refreshed the reciter data; the list of recordings is the same.')
+  }
+  return `Quran: ${parts.join(' ')}`
 }
 
 const VERSION = /^## (\d+)\.(\d+)\.(\d+)\s*$/
 
 // Puts the bullet in the top section when its version is not tagged yet. When the version is
 // already tagged, opens a new top section for the next fix number (the right-most number + 1).
-// The version in plugin.json and constants.ts is never touched here.
-export function updateChangelog(text: string, entry: string, tags: readonly string[]): { text: string; version: string; opened: boolean } {
+// `waiting` counts the notes that were already in the section: they are released with the refresh.
+export function updateChangelog(text: string, entry: string, tags: readonly string[]): { text: string; version: string; opened: boolean; waiting: number } {
   const lines = text.split('\n')
   const start = lines.findIndex(line => line.startsWith('## '))
   const found = start < 0 ? null : VERSION.exec(lines[start]!)
@@ -145,15 +150,25 @@ export function updateChangelog(text: string, entry: string, tags: readonly stri
   if (tags.map(t => t.trim()).includes(`v${version}`)) {
     const next = `${found[1]}.${found[2]}.${Number(found[3]) + 1}`
     lines.splice(start, 0, `## ${next}`, '', bullet, '')
-    return { text: lines.join('\n'), version: next, opened: true }
+    return { text: lines.join('\n'), version: next, opened: true, waiting: 0 }
   }
   let end = lines.findIndex((line, i) => i > start && line.startsWith('## '))
   if (end < 0) end = lines.length
+  const waiting = lines.slice(start, end).filter(line => line.startsWith('- ')).length
   const sub = lines.findIndex((line, i) => i > start && i < end && line.startsWith('### '))
   let at = sub >= 0 ? sub : end
   while (at - 1 > start && lines[at - 1]!.trim() === '') at--
   lines.splice(at, 0, ...(at - 1 === start ? ['', bullet] : [bullet]))
-  return { text: lines.join('\n'), version, opened: false }
+  return { text: lines.join('\n'), version, opened: false, waiting }
+}
+
+// Sets the version in plugin.json (`"version": "x"`) or constants.ts (`VERSION = 'x'`) and leaves every
+// other byte alone. Anything but exactly one match is an error: a half-set version must not be released.
+export function setVersion(text: string, version: string): string {
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Not a version: ${version}`)
+  const field = /("version": "|\bVERSION = ')\d+\.\d+\.\d+(?=["'])/g
+  if (text.match(field)?.length !== 1) throw new Error('Expected exactly one version to set')
+  return text.replace(field, (_, before: string) => before + version)
 }
 
 const cell = (text: string): string => escapeText(text)
@@ -173,12 +188,13 @@ function table(head: string[], rows: string[][]): string[] {
   return lines
 }
 
-export type BodyContext = { issue: number; entry: string | null; version: string | null; opened: boolean }
+export type BodyContext = { issue: number; version: string; opened: boolean; waiting: number }
 
 // Follows .github/pull_request_template.md: "Refs #n" instead of "Closes #n", "What changed", the checklist.
 export function pullRequestBody(changes: Changes, context: BodyContext): string {
   const out: string[] = [`Refs #${context.issue}`, '', '## What changed', '']
-  out.push('The weekly refresh of the Quran reciter data from MP3Quran found changes. `scripts/quran/support.ts` rewrote `plugin/src/features/quran/catalog-data.ts` and `plugin/src/features/quran/reciter-support.ts`. Nothing else in the plugin changed, and the version is unchanged.', '')
+  out.push('The weekly refresh of the Quran reciter data from MP3Quran found changes. `scripts/quran/support.ts` rewrote `plugin/src/features/quran/catalog-data.ts` and `plugin/src/features/quran/reciter-support.ts`.', '')
+  out.push(`**Merging this releases ${context.version}**: \`.github/workflows/quran-release.yml\` then tags \`v${context.version}\` and publishes the GitHub release by itself.${context.waiting ? ` That release also ships the ${plural(context.waiting, 'note')} already waiting under ${context.version} in CHANGELOG.md.` : ''}`, '')
   out.push(`Recordings: ${changes.total} now, ${changes.before} before.`, '')
   if (changes.added.length) {
     out.push(`### New recordings (${changes.added.length})`, '')
@@ -201,13 +217,12 @@ export function pullRequestBody(changes: Changes, context: BodyContext): string 
   if (changes.surahNames) other.push(`${plural(changes.surahNames, 'surah name')} changed.`)
   if (!changes.added.length && !changes.removed.length && !changes.renamed.length && !changes.moved.length && !changes.availability.length && !other.length) other.push('No recording or surah changed in a way a user sees; the generated files differ in other details only.')
   if (other.length) out.push('### Other', '', ...other.map(line => `- ${line}`), '')
-  out.push('## Review', '', 'Read the new names and the playable counts above. Merge only after `check` passes on this branch (the workflow starts it by hand, because pull requests opened by `GITHUB_TOKEN` do not start `pull_request` runs). Nothing here merges by itself.', '')
+  out.push('## Review', '', 'Read the new names and the playable counts above. Merge only after `check` passes on this branch (the workflow starts it by hand, because pull requests opened by `GITHUB_TOKEN` do not start `pull_request` runs). Nothing here merges by itself; only the release after the merge is automatic.', '')
   out.push('## Checklist', '')
   out.push('- [ ] `npm run check` passes (CI runs on this branch)')
-  if (context.entry && context.version) out.push(`- [x] A user-facing note in the top version section of CHANGELOG.md (${context.opened ? `a new section ${context.version}, because the previous top version is tagged` : `section ${context.version}`})`)
-  else out.push('- [x] No user-facing note needed: nothing a user sees changed')
+  out.push(`- [x] A user-facing note in the top version section of CHANGELOG.md (${context.opened ? `a new section ${context.version}, because the previous top version is tagged` : `section ${context.version}`})`)
   out.push('- [x] The feature\'s docs: no change needed, this is data only')
-  out.push('- [x] The version unchanged')
+  out.push(`- [x] The version set to ${context.version} in \`plugin.json\` and \`constants.ts\``)
   out.push('- [x] Labels: `enhancement`, `quran`', '')
   return out.join('\n')
 }

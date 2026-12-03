@@ -87,13 +87,15 @@ claude plugin test plugin
 1. Check out `main` with its tags, set up Node 24, keep a copy of the shipped `catalog-data.ts` and `reciter-support.ts`.
 2. Run `scripts/quran/support.ts` (a full run). If it fails, the job fails and nothing else happens; see the outage guard below.
 3. If the two files under `plugin/src/features/quran/` are unchanged, stop. The job summary says so in one line. No branch, no pull request.
-4. Otherwise `scripts/quran/refresh-notes-cli.ts` compares the kept copy with the new files. It writes one CHANGELOG bullet into `CHANGELOG.md` and the pull request text to a file (see Notes below).
-5. The workflow commits the two data files and `CHANGELOG.md` as `github-actions[bot]` on the branch `chore/quran-refresh`, built from `main` every time. It fails if anything else changed.
+4. Otherwise `scripts/quran/refresh-notes-cli.ts` compares the kept copy with the new files. It writes one CHANGELOG bullet into `CHANGELOG.md`, sets that section's version in `plugin.json` and `constants.ts`, and writes the pull request text to a file (see Notes and Version below).
+5. The workflow commits the two data files, `CHANGELOG.md` and the two version files as `github-actions[bot]` on the branch `chore/quran-refresh`, built from `main` every time. It fails if anything else changed.
 6. If the branch on GitHub already holds exactly the same files, it does not push. Otherwise it force-pushes `chore/quran-refresh` only, never `main` or any other branch.
-7. It opens a pull request into `main` titled `chore(quran): refresh the reciter data from MP3Quran` with the text from step 4, assigned to `abdelrahmanzied`, labels `enhancement` and `quran`, or, when one is open already, replaces that pull request's text. The body says `Refs #13`, never `Closes`.
+7. It opens a pull request into `main` titled `chore(quran): refresh the reciter data, release x.y.z` with the text from step 4, assigned to `abdelrahmanzied`, labels `enhancement` and `quran`, or, when one is open already, replaces that pull request's title and text. The body says `Refs #13`, never `Closes`.
 8. It starts `ci.yml` on `chore/quran-refresh` (`workflow_dispatch`) after a push or a new pull request, so `check` reports on the head commit. A pull request opened with `GITHUB_TOKEN` does not start `pull_request` workflows; the token is allowed to start `workflow_dispatch`. No personal token or new secret is used.
 
-The maintainer reads the pull request, waits for `check` and squash-merges it. The pull request does not change the version in `plugin.json` or `constants.ts`; the release is a separate step.
+The maintainer reads the pull request, waits for `check` and squash-merges it. Not merging it releases nothing.
+
+**Version and release.** Every refresh is released under a fix version (0.1.1, 0.1.2, …), because users receive an update only when the version changes. The version is the top CHANGELOG section's when it is not tagged yet, else the right-most number plus one. When that section already held notes of other merged work, they ship in the same release; the pull request text says how many. After the merge `.github/workflows/quran-release.yml` runs (only for a merged pull request from `chore/quran-refresh` in this repository): it checks that `plugin.json`, `constants.ts` and the top CHANGELOG section agree and that the tag is free, then creates the tag `vx.y.z` on the merge commit and the GitHub release with that section's notes. If the version was tagged meanwhile, it fails and says so. Run the refresh again before merging a pull request that waited through another release. Every other release stays by hand.
 
 **Required repository settings.** Settings, Actions, General, Workflow permissions: «Allow GitHub Actions to create and approve pull requests» must be on. If it is off, the branch is pushed and the job fails with an error that names this setting; turn it on and run the workflow again. The workflow declares its own `permissions` (`contents: write`, `pull-requests: write`, `actions: write`) because the default token is read-only. Actions are limited to GitHub-owned ones, pinned to the same SHAs as `ci.yml`. Text from the remote API only goes through files, never into a shell command.
 
@@ -109,7 +111,7 @@ The rules are pure functions in `scripts/quran/outage.ts` with tests in `scripts
 
 **Notes.** `scripts/quran/refresh-notes.ts` has pure functions that compare the old and new catalog and support data; the numbers come from the data, the sentences are fixed templates, and nothing is generated text. Names from the API are escaped (markdown, HTML), `@` and `#` are neutralised so nothing is mentioned or linked, and a name is cut at 80 characters.
 
-- *CHANGELOG bullet.* One line that starts «Quran:». It names what users see: new recordings with the total («11 new recordings (166 in all): …»), removed and renamed recordings, and surahs that became available or unavailable in the existing recordings. A part with a count of zero is left out. A list of more than 12 names ends with «and N more». If nothing a user sees changed (only file sizes, a new server or a surah name), no bullet is written and the pull request text says so.
+- *CHANGELOG bullet.* One line that starts «Quran:». It names what users see: new recordings with the total («11 new recordings (166 in all): …»), removed and renamed recordings, and surahs that became available or unavailable in the existing recordings. A part with a count of zero is left out. A list of more than 12 names ends with «and N more». If no recording or surah changed for the user (only file sizes, a new server or a surah name), the bullet says only file details were updated.
 - *Where it goes.* In the top section of `CHANGELOG.md` when that version is not a git tag. When it is already tagged, a new top section is opened with the right-most number plus one (for example `0.1.2` tagged, then `0.1.3`).
 - *Pull request text.* Follows `.github/pull_request_template.md`: `Refs #13`, what changed, a table per new recording (playable surahs out of 114, whole, split, unavailable with reasons), the removed, renamed and moved recordings, the availability changes in the others (surah numbers), other data changes, then the checklist. Tables stop at 100 rows and surah lists at 20 numbers.
 
@@ -120,7 +122,7 @@ node --experimental-strip-types scripts/quran/support.ts
 npm run test:scripts && npm run typecheck:scripts
 ```
 
-Open a pull request with the result yourself, or run the workflow from the Actions tab. To try the whole flow without touching shipped files, copy the two generated files into a scratch folder, run `support.ts --out <folder>/reciter-support.ts` (it writes `catalog-data.ts` beside it), then run `scripts/quran/refresh-notes-cli.ts --old <folder of copies> --new <folder> --changelog <copy of CHANGELOG.md> --tags <file with git tag --list 'v*'> --entry-out <file> --body-out <file>`.
+Open a pull request with the result yourself, or run the workflow from the Actions tab. To try the whole flow without touching shipped files, copy the two generated files into a scratch folder, run `support.ts --out <folder>/reciter-support.ts` (it writes `catalog-data.ts` beside it), then run `scripts/quran/refresh-notes-cli.ts --old <folder of copies> --new <folder> --changelog <copy of CHANGELOG.md> --plugin <copy of plugin/> --tags <file with git tag --list 'v*'> --version-out <file> --body-out <file>`.
 
 ## Plugin behavior
 
