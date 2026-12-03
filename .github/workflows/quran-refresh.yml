@@ -8,7 +8,7 @@ name: Quran refresh
 
 on:
   schedule:
-    - cron: '23 5 * * 1' # Mondays, 05:23 UTC
+    - cron: '23 5 * * 6' # Saturdays, 05:23 UTC
   workflow_dispatch:
 
 # The default token is read-only. contents: push the branch; pull-requests: open and edit the PR;

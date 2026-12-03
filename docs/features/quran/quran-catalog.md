@@ -80,7 +80,7 @@ claude plugin test plugin
 
 [Issue #13](https://github.com/abdelrahmanzied/claude-muslim/issues/13). Remote files change while the shipped metadata stays the same, so `.github/workflows/quran-refresh.yml` refreshes both generated files every week and asks the maintainer to review the result. Nothing merges or pushes to `main` by itself.
 
-**When.** Mondays at 05:23 UTC (`schedule`), and on demand (`workflow_dispatch`: Actions, Quran refresh, Run workflow). It only runs on `main`. One run at a time (`concurrency` group `quran-refresh`, a second run waits). Time limit: 90 minutes; a normal run takes about 8 minutes.
+**When.** Saturdays at 05:23 UTC (`schedule`), and on demand (`workflow_dispatch`: Actions, Quran refresh, Run workflow). It only runs on `main`. One run at a time (`concurrency` group `quran-refresh`, a second run waits). Time limit: 90 minutes; a normal run takes about 8 minutes.
 
 **Steps.**
 
