@@ -11,9 +11,10 @@ import { helpHint, statusTable } from '../../table.ts'
 import { thikrHelp } from './help.ts'
 import type { EngineInterface, On } from 'claude-code'
 
-import type { UsageLimit } from '../../../types'
+import type { SalahWindow, UsageLimit } from '../../../types'
 import { readSpeed, SPEED_MAX, SPEED_MIN } from '../../config.ts'
 import type { Mode, Options } from '../../config.ts'
+import { callFor, callText, type Call } from './call.ts'
 import { limitUntil } from './limit.ts'
 import type { RateLimitWindow } from './limit.ts'
 import { ISTIGHFAR, SALAWAT, STARTING, USAGE_LIMIT } from './phrases.ts'
@@ -66,6 +67,9 @@ const renderArabic = async ($: EngineInterface, surface: string, text: string, c
 
   return terminalArabic(surface, cached.mode, text)
 }
+
+// The pray whose countdown window is open, published by salah.
+const salahWindow = atom({ plugin: 'muslim', key: 'salahWindow' } as const, null as SalahWindow | null)
 
 const usageLimit = atom({ plugin: 'muslim', key: 'usageLimit' } as const, null as UsageLimit | null)
 
@@ -199,6 +203,11 @@ export const install = (on: On, options: Options) => {
   // A still phrase for the whole turn: salawat (mode or Friday, which wins), or istighfar.
   const isStill = (now: number): boolean => isSalawat(now) || options.thikrMode === 'istighfar'
   let ticker: { cancel: () => void } | undefined
+  // The call to pray that opens this turn inside a countdown window, until it ends or is passed.
+  let call: Call | undefined
+  let callShown = false
+  // Still modes run no ticker: one redraw when the call ends.
+  let callTimer: { cancel: () => void } | undefined
   // Long moments: compacting, subagents at work, tools by start time.
   let isCompacting = false
   let subagents = 0
@@ -301,6 +310,10 @@ export const install = (on: On, options: Options) => {
   on('turn.start', async ($, e, next) => {
     if (e.agentId !== undefined) return next(e)
     group = undefined
+    call = undefined
+    callShown = false
+    callTimer?.cancel()
+    callTimer = undefined
     lastStep = undefined
     played.clear()
     lastStart = pickStart(STARTING.length, lastStart, Math.random())
@@ -311,7 +324,10 @@ export const install = (on: On, options: Options) => {
     subagents = 0
     toolsSince.clear()
     ticker?.cancel()
-    ticker = isStill(await $.clock.now()) ? undefined : $.clock.every(TICK_MS, () => $.ui.invalidate('ui.render'))
+    const now = await $.clock.now()
+    ticker = isStill(now) ? undefined : $.clock.every(TICK_MS, () => $.ui.invalidate('ui.render'))
+    call = callFor(await read($, salahWindow).catch(() => null), now, options.thikrSpeed)
+    if (call && isStill(now)) callTimer = $.clock.after(call.endsAt - now, () => $.ui.invalidate('ui.render'))
     limitTimer?.cancel()
     limitTimer = undefined
     await setLimit($, null)
@@ -323,6 +339,9 @@ export const install = (on: On, options: Options) => {
     if (e.agentId !== undefined) return next(e)
     ticker?.cancel()
     ticker = undefined
+    callTimer?.cancel()
+    callTimer = undefined
+    call = undefined
 
     return next(e)
   })
@@ -369,11 +388,23 @@ export const install = (on: On, options: Options) => {
       group = current
       groupSince = now - (played.get(current) ?? 0)
     }
-    const text = isSalawat(now)
-      ? SALAWAT[Math.max(0, turns - 1) % SALAWAT.length] ?? ''
-      : options.thikrMode === 'istighfar'
-        ? ISTIGHFAR
-        : phraseAt(current, now - groupSince, options.thikrSpeed)
+    // The call holds the starting phrases back, so they begin from their start when it ends.
+    // Claude moving on from starting, or the call's end, spends it for the turn.
+    if (call && (current !== 'starting' || now >= call.endsAt)) {
+      if (current === 'starting' && callShown) groupSince = call.endsAt - (played.get(current) ?? 0)
+      call = undefined
+    }
+    if (call) {
+      callShown = true
+      groupSince = now - (played.get(current) ?? 0)
+    }
+    const text = call
+      ? callText(call.window, now)
+      : isSalawat(now)
+        ? SALAWAT[Math.max(0, turns - 1) % SALAWAT.length] ?? ''
+        : options.thikrMode === 'istighfar'
+          ? ISTIGHFAR
+          : phraseAt(current, now - groupSince, options.thikrSpeed)
     const phrase = await renderArabic($, e.surface, withTashkeel(text, options.tashkeel), arabicCache)
 
     const isStep = isStepRow(e.surface, e.props, lastStep, toolsSince.size > 0)

@@ -28,6 +28,10 @@ Thikr is text only. This follows the shared text-only requirement.
 
 `/thikr mode istighfar` is drawn exactly like salawat mode: the one phrase «أَسْتَغْفِرُ اللَّهَ» as plain text in the same places, still for the whole turn, with no ticker. Terminal Arabic goes through the shared shaping, desktop shows it as authored. Friday salawat wins on Friday.
 
+## Call to pray
+
+Inside a prayer's countdown window the first phrase of a turn is `حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د`: plain text in the same Spinner place as every phrase, through the same Arabic and step-row path, with no color, drawing or animation of its own. It shows for its own reading time, then the usual phrases begin from their start (still modes: one redraw when it ends, no ticker). Behavior: [thikr spec](thikr.md#call-to-pray).
+
 ## Friday
 
 On a device Friday from Fajr the line plays the salawat group, as `/thikr mode salawat` does, still text only in the same places. Friday's own design is [friday design](../friday/friday-design.md).
@@ -56,7 +60,7 @@ The shared `/muslim demo` connects a transient signal to this same feature-local
 
 The main color is the shared `/muslim color` setting, default Claude orange. It changes only existing main-color accents; Claude's spinner keeps its own color.
 
-Main-turn lifecycle alone owns rotation and ticker lifetime: subagent starts and completions pass through without resetting or freezing the displayed phrase. The demo's armed state also ignores child starts. Thikr does not read `salahWindow` yet. Settings commands follow the shared stop-before-reload rule in DESIGN.md.
+Main-turn lifecycle alone owns rotation and ticker lifetime: subagent starts and completions pass through without resetting or freezing the displayed phrase. The demo's armed state also ignores child starts. Only a main-agent start reads `salahWindow` (published by salah) for the call to pray. Settings commands follow the shared stop-before-reload rule in DESIGN.md.
 
 The usage-limit row, including its demo, yields to every visible setup form on every surface under DESIGN.md's shared priority decision. Its held limit is unchanged and draws again once setup closes.
 

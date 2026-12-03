@@ -4,7 +4,7 @@ What changes on Friday: the Dhuhr slot is named Jumu'ah, the thikr line shows sa
 
 ## Jumu'ah name
 
-On a device Friday the Dhuhr slot is called «الجمعة» (English «Jumu'ah») in every place a prayer name shows: the prayer line under the prompt, the athan card and its text, the salah times table and review, the Muslim pane's prayer card and the thikr call. The time is still Dhuhr's. Other days, and every other prayer, keep their names. The name comes from one lookup in `plugin/src/shared/pray/names.ts`, which takes the prayer and its time.
+On a device Friday the Dhuhr slot is called «الجمعة» (English «Jumu'ah») in every place a prayer name shows: the prayer line under the prompt, the athan card and its text, the salah times table and review, the Muslim pane's prayer card and the thikr call (it opens a turn inside the Dhuhr countdown). The time is still Dhuhr's. Other days, and every other prayer, keep their names. The name comes from one lookup in `plugin/src/shared/pray/names.ts`, which takes the prayer and its time.
 
 ## Friday salawat
 
