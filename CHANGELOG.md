@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Thikr: while a prayer's countdown is open (with a saved city), each turn opens with the call to pray, «حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د», for its reading time, then the usual phrases begin. On Fridays Dhuhr reads «الجمعة». Salawat and istighfar modes show it first and then hold their phrase. Nothing changes outside the countdown.
+
 ## 0.1.1
 
 - Quran on Windows and Linux: Play now opens the surah (or the quarter you picked) in your browser straight away, instead of trying for about a minute and then failing. The dim note under the player says so and wraps to the pane's width; the «استمع في المتصفح ↗» button is gone, as Play does its job. Next and previous open the neighbouring quarter or surah. The note now always shows there. macOS plays in the pane as before.

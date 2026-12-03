@@ -130,7 +130,7 @@ Source: Sahih Muslim 591 (Thawban: the Prophet ﷺ said it three times after fin
 
 ### أذكار وجمل إسلامية عامة — General Islamic phrases
 
-- CALL_TO_PRAY: opens the thikr turn inside a pray's countdown window, then the pray and the minutes left. On a device Friday the Dhuhr slot's name is «الجمعة» (see [friday content](../friday/friday-content.md)).
+- CALL_TO_PRAY: opens the thikr turn inside a pray's countdown window, then the pray and the minutes left (`حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د`; only the phrase is authored, the name and digits come from the shared pray helpers). It shows for its reading time, then the usual phrases begin; see [thikr](thikr.md#call-to-pray). On a device Friday the Dhuhr slot's name is «الجمعة» (see [friday content](../friday/friday-content.md)).
 
 > حَيَّ عَلَى الصَّلَاةِ
 

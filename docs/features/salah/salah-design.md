@@ -54,7 +54,7 @@ What the user chose:
 | Placement | The prayer line sits in the prompt footer beside the model: plain text, the shared main color (`claude` for orange, light/dark hex otherwise), terminal and desktop alike; no status line. A row of its own above the prompt was dropped because the desktop draws that area as a card |
 | Digits | Arabic-Indic |
 | Countdown | Live `mm:ss` in the footer line inside the countdown window, `☾ العصر ١٩:٤٢` |
-| Prayer-window signal | Salah publishes `salahWindow`; thikr does not read it yet |
+| Prayer-window signal | Salah publishes `salahWindow`; thikr reads it at a main-agent turn start to open the turn with the call to pray |
 | Terminal athan moment | The rising text minaret above |
 | Desktop athan card | A photo-background card above the prompt, as described above |
 

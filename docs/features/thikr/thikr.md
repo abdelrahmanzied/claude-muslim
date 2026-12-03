@@ -21,19 +21,30 @@ A turn opens with the starting phrases, then the thinking order plays through th
 
 Each turn opens on a random starting phrase, never the one the last turn opened with, then plays the rest of the starting order. Each group loops in order and resumes where it left off when Claude moves between moments in the same turn, so short switches never replay the same first phrase.
 
+## Call to pray
+
+While a prayer's countdown window is open (see [salah](../salah/salah.md)), a turn opens with the call to pray: `حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د`. The prayer name and the whole minutes left (rounded up, at least 1) are worked out each time the line is drawn, in Arabic digits. On a Friday the Dhuhr slot reads «الجمعة».
+
+- It shows for its own reading time (1 s + 0.5 s per word in auto, the fixed seconds otherwise), in place of the first starting phrase. The turn's usual random starting phrase and order then begin from their start; the call takes nothing from them.
+- If the prayer time arrives while it shows, it stops there.
+- If Claude moves on from starting first (thinking, a tool, a long moment), the usual phrases play and the call does not come back in that turn.
+- Salawat mode, Friday's salawat and istighfar mode keep their one phrase: the call opens the turn for its reading time, then that phrase holds. These modes run no ticker, so one redraw is asked for when the call ends.
+- Outside a countdown window, with no saved city, or with a window already past, nothing changes. Only the main agent's turn start reads the window; a subagent's start never brings, resets or ends the call.
+- Terminal and desktop draw it through the same Arabic and step-row path as every phrase. The phrase is `CALL_TO_PRAY` in `phrases.ts`, listed in [thikr content](thikr-content.md). There is no setting for it.
+
 ## Salawat mode
 
 `/thikr mode salawat` replaces every group (starting, thinking, writing, long) with one salawat on the Prophet ﷺ. A whole turn keeps the same one; the next turn takes the next, looping:
 
 اللهم صل على محمد · اللهم صل وسلم على نبينا محمد · اللهم صل على محمد وعلى آل محمد · اللهم صل على محمد عبدك ورسولك · اللهم صل وسلم وبارك على سيدنا محمد
 
-End of turn and usage limit keep their own phrases.
+End of turn and usage limit keep their own phrases. The [call to pray](#call-to-pray) still opens the turn inside a prayer's countdown window, then the salawat holds.
 
-**On Fridays** (the device's local day) the same salawat show from Fajr (the whole day with no saved city) whatever the mode, unless `/friday salawat off`. The thikr call keeps its shape and names the Dhuhr slot «الجمعة». See [friday](../friday/friday.md).
+**On Fridays** (the device's local day) the same salawat show from Fajr (the whole day with no saved city) whatever the mode, unless `/friday salawat off`. The [call to pray](#call-to-pray) keeps its shape and names the Dhuhr slot «الجمعة». See [friday](../friday/friday.md).
 
 ## Istighfar mode
 
-`/thikr mode istighfar` replaces every group with one phrase, «أَسْتَغْفِرُ اللَّهَ», held still on the working line for the whole turn, every turn the same (no rotation, no ticker), like salawat mode. Source: Sahih Muslim 591 (Thawban: the Prophet ﷺ said it three times after finishing the prayer). The call to pray, usage limit and end of turn keep their own phrases. On a Friday with `fridaySalawat` on, Friday's salawat wins over istighfar (the day's sunnah).
+`/thikr mode istighfar` replaces every group with one phrase, «أَسْتَغْفِرُ اللَّهَ», held still on the working line for the whole turn, every turn the same (no rotation, no ticker), like salawat mode. Source: Sahih Muslim 591 (Thawban: the Prophet ﷺ said it three times after finishing the prayer). The call to pray (it opens the turn inside a prayer's countdown window, then the phrase holds), usage limit and end of turn keep their own phrases. On a Friday with `fridaySalawat` on, Friday's salawat wins over istighfar (the day's sunnah).
 
 ## Desktop step rows
 
@@ -97,10 +108,11 @@ Text only, in Claude's font, size and colors: [thikr design](thikr-design.md).
 | `plugin/src/features/thikr/install.tsx` | the hooks: spinner text, end of turn, usage limit, and the `/thikr` command |
 | `plugin/src/features/thikr/phrases.ts` | the authored phrases with tashkeel: starting, thinking, writing, long, salawat, end of turn, usage limit |
 | `plugin/src/features/thikr/rotation.ts` | pure logic: moment to group, phrase timing and speed, start pick, joining thikr to Claude's words |
+| `plugin/src/features/thikr/call.ts` | pure logic: the call to pray's text (prayer name and minutes left), the window a turn opens with, and when the call ends |
 | `plugin/src/features/thikr/limit.ts` | pure logic: when a usage limit ends, from the rate-limit windows |
 | `plugin/src/features/thikr/demo.ts` | pure scenes and timing of `/thikr demo`: the demo prompt and its Bash steps, the phrase order, 1.5 s step, 3 s usage-limit hold, the reply |
 
-Only main-agent starts and completions reset phrase progress, the usage-limit state and the ticker. Child turns leave the parent's group and elapsed reading time intact. An armed demo binds only to the next main-agent start. Salah publishes `salahWindow`, but thikr does not read it yet.
+Only main-agent starts and completions reset phrase progress, the usage-limit state and the ticker. Child turns leave the parent's group and elapsed reading time intact. An armed demo binds only to the next main-agent start. Only a main-agent start reads `salahWindow`, which salah publishes while a prayer's countdown window is open, and fixes that turn's call to pray from it.
 
 The usage-limit row, including its demo, yields to every visible setup form on every surface under DESIGN.md's shared priority decision. Its held limit is unchanged and draws again once setup closes.
 
