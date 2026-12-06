@@ -51,11 +51,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/quran-old"
           cp "$DATA_DIR/catalog-data.ts" "$DATA_DIR/reciter-support.ts" "$RUNNER_TEMP/quran-old/"
 
-      # About 8 minutes. It exits non-zero, and writes no file, when MP3Quran looks down.
+      # About 15 minutes (up to about 30 with the extra rounds). It exits non-zero, and writes no file, when MP3Quran looks down.
       - name: Refresh the data from MP3Quran
         run: |
           set -euo pipefail
-          node --experimental-strip-types scripts/quran/support.ts 2>&1 | tee "$RUNNER_TEMP/support.log"
+          node --experimental-strip-types scripts/quran/support.ts --report "$RUNNER_TEMP/fallbacks.md" 2>&1 | tee "$RUNNER_TEMP/support.log"
+
+      # Surahs whose timing data failed during the check (kept as they were, or left out): in the run summary
+      # even when nothing else changed, and in the pull request below.
+      - name: Report the surahs the check could not verify
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -s "$RUNNER_TEMP/fallbacks.md" ]]; then cat "$RUNNER_TEMP/fallbacks.md" >> "$GITHUB_STEP_SUMMARY"; fi
 
       - name: Look for changes
         id: diff
@@ -82,6 +90,9 @@ jobs:
             --version-out "$RUNNER_TEMP/version.txt" \
             --body-out "$RUNNER_TEMP/pr-body.md" \
             --issue "$ISSUE"
+          if [[ -s "$RUNNER_TEMP/fallbacks.md" ]]; then
+            printf '\n%s\n' "$(cat "$RUNNER_TEMP/fallbacks.md")" >> "$RUNNER_TEMP/pr-body.md"
+          fi
 
       - name: Commit on a branch rebuilt from main
         id: commit
