@@ -6,7 +6,7 @@ import { audioUrl, filterReciters, readSurahs, type Reciter, type Surah } from '
 import { cbrStream } from '../../plugin/src/features/quran/segment-mp3.ts'
 import { AUDIO_LIMIT_BYTES, fileSize } from '../../plugin/src/features/quran/segments.ts'
 import { classifyRecording, timingRead, type RecordingSupport, type SurahProbe, type UnavailableReason } from '../../plugin/src/features/quran/support.ts'
-import { MAX_DEFERRED, MAX_DISAPPEARED_SHARE, RETRY_PAUSE_MS, afterFirstPass, afterRetryPass, disappeared, settleProbe, tooManyDisappeared } from './outage.ts'
+import { MAX_DEFERRED, MAX_DISAPPEARED_SHARE, MAX_FALLBACKS, afterFirstPass, afterRetryRounds, applyFallbacks, disappeared, fallbackReport, nextPause, settleProbe, tooManyDisappeared, type Fallback, type FailureKind } from './outage.ts'
 
 const API = 'https://www.mp3quran.net/api/v3'
 const DEFAULT_OUT = resolve('plugin/src/features/quran/reciter-support.ts')
@@ -76,8 +76,8 @@ async function duration(url: string, size: number): Promise<number | null> {
   return stream && size > stream.audioStart ? Math.round((size - stream.audioStart) * 8000 / stream.bitrate) : null
 }
 
-function flags(): { only: Set<string> | null; out: string } {
-  let only: Set<string> | null = null, out = DEFAULT_OUT
+function flags(): { only: Set<string> | null; out: string; report: string | null } {
+  let only: Set<string> | null = null, out = DEFAULT_OUT, report: string | null = null
   const args = process.argv.slice(2)
   for (let i = 0; i < args.length; i++) {
     const flag = args[i], value = args[++i]
@@ -87,10 +87,11 @@ function flags(): { only: Set<string> | null; out: string } {
       if (!keys.every(key => /^[1-9]\d*:[1-9]\d*$/.test(key))) throw new Error('--only expects comma-separated reciter:moshaf keys')
       only = new Set(keys)
     } else if (flag === '--out') out = resolve(value)
-    else throw new Error(`Unknown flag: ${flag}. Usage: node --experimental-strip-types scripts/quran/support.ts [--only key,...] [--out path]`)
+    else if (flag === '--report') report = resolve(value)
+    else throw new Error(`Unknown flag: ${flag}. Usage: node --experimental-strip-types scripts/quran/support.ts [--only key,...] [--out path] [--report path]`)
   }
   if (out === resolve(dirname(out), 'catalog-data.ts')) throw new Error('--out must name the support output, not catalog-data.ts')
-  return { only, out }
+  return { only, out, report }
 }
 
 async function previous(out: string): Promise<{ text: string; catalog: Readonly<Record<string, RecordingSupport>> } | null> {
@@ -155,7 +156,7 @@ function summary(catalog: Readonly<Record<string, RecordingSupport>>, old: Reado
 }
 
 async function main(): Promise<void> {
-  const { only, out } = flags()
+  const { only, out, report } = flags()
   const old = await previous(out)
   const reciters = filterReciters(await json('catalog', `${API}/reciters?language=ar`))
   if (!reciters.length) throw new Error('Empty reciter catalog; refusing to replace the shipped file')
@@ -178,17 +179,18 @@ async function main(): Promise<void> {
   const jobs = selected.flatMap(reciter => Array.from({ length: 114 }, (_, i) => ({ reciter, surah: i + 1 })))
   type Job = (typeof jobs)[number]
   let done = 0, headFailures = 0, timingFailures = 0, prefixFailures = 0, unknownDurations = 0
-  // The statuses of every request of one probe that failed after its retries.
-  async function probeSurah({ reciter, surah }: Job): Promise<{ probe: SurahProbe; failures: (number | null)[] }> {
-    const url = audioUrl(reciter, surah), probe: SurahProbe = { sizeBytes: null }, failures: (number | null)[] = []
+  // Every request of one probe that failed after its own retries: which one, and its last HTTP status.
+  type Failure = { kind: FailureKind; status: number | null }
+  async function probeSurah({ reciter, surah }: Job): Promise<{ probe: SurahProbe; failures: Failure[] }> {
+    const url = audioUrl(reciter, surah), probe: SurahProbe = { sizeBytes: null }, failures: Failure[] = []
     try { probe.sizeBytes = await head(url) }
-    catch (error) { headFailures++; failures.push(statusOf(error)); console.warn(message(error)) }
+    catch (error) { headFailures++; failures.push({ kind: 'head', status: statusOf(error) }); console.warn(message(error)) }
     const readId = readIds.get(reciter.key)!
     if (probe.sizeBytes !== null && probe.sizeBytes >= AUDIO_LIMIT_BYTES && readId !== null) {
       try { probe.timings = await json('timings', `${API}/ayat_timing?surah=${surah}&read=${readId}`) }
-      catch (error) { timingFailures++; failures.push(statusOf(error)); console.warn(message(error)) }
+      catch (error) { timingFailures++; failures.push({ kind: 'timings', status: statusOf(error) }); console.warn(message(error)) }
       try { probe.durationMs = await duration(url, probe.sizeBytes) }
-      catch (error) { prefixFailures++; failures.push(statusOf(error)); probe.durationMs = null; console.warn(message(error)) }
+      catch (error) { prefixFailures++; failures.push({ kind: 'prefix', status: statusOf(error) }); probe.durationMs = null; console.warn(message(error)) }
       if (probe.durationMs === null) unknownDurations++
     }
     return { probe, failures }
@@ -204,33 +206,51 @@ async function main(): Promise<void> {
     }))
   }
   // A full run never lets a failure that is not a 404/410 become `unreachable`: the probe waits for
-  // one more pass after the scan. A partial --only audit keeps the single pass and reports as before.
-  const deferred: Job[] = []
+  // extra rounds after the scan. A partial --only audit keeps the single pass and reports as before.
+  const deferred = new Map<Job, Failure[]>()
   console.log(`Checking ${selected.length} recordings × 114 surahs (${jobs.length} HEAD probes); concurrency ${CONCURRENCY}.`)
   const progress = setInterval(() => console.log(`Progress ${done}/${jobs.length}; HEAD failures ${headFailures}; requests ${requests.catalog + requests.head + requests.timings + requests.prefix}`), 20000)
   try {
     await pool(jobs, async job => {
       const { probe, failures } = await probeSurah(job)
       probes.get(job.reciter.key)![job.surah] = probe
-      if (!only && settleProbe(failures) === 'retry') deferred.push(job)
+      if (!only && settleProbe(failures.map(f => f.status)) === 'retry') deferred.set(job, failures)
       done++
-    }, () => deferred.length > MAX_DEFERRED)
-    const first = afterFirstPass(deferred.length)
+    }, () => deferred.size > MAX_DEFERRED)
+    const first = afterFirstPass(deferred.size)
     if (first === 'abort') throw new Error(`More than ${MAX_DEFERRED} probes failed for reasons other than 404/410: the source looks down. Nothing was written.`)
-    if (first === 'retry') {
-      console.log(`${deferred.length} probes failed without a 404/410; asking them again in ${RETRY_PAUSE_MS / 1000}s.`)
-      await pause(RETRY_PAUSE_MS)
-      const still: string[] = []
-      await pool(deferred, async job => {
+    // Each round asks the probes that still fail again, after a pause that doubles.
+    for (let round = 0; deferred.size; round++) {
+      const wait = nextPause(round, Date.now() - started)
+      if (wait === null) { console.log(`No more rounds (round ${round + 1} is past the limit or the deadline); ${deferred.size} probes still fail.`); break }
+      console.log(`${deferred.size} probes failed without a 404/410; round ${round + 1}: asking them again in ${wait / 1000}s.`)
+      await pause(wait)
+      await pool([...deferred.keys()], async job => {
         const { probe, failures } = await probeSurah(job)
         probes.get(job.reciter.key)![job.surah] = probe
-        if (settleProbe(failures) === 'retry') still.push(`${job.reciter.key} surah ${job.surah}`)
+        if (settleProbe(failures.map(f => f.status)) === 'retry') deferred.set(job, failures)
+        else deferred.delete(job)
       })
-      if (afterRetryPass(still.length) === 'abort') throw new Error(`${still.length} probes still fail after the extra pass (${still.slice(0, 10).join(', ')}${still.length > 10 ? ', …' : ''}). This is not a 404/410, so it is not recorded as unreachable. Nothing was written.`)
-      console.log('The extra pass settled every probe.')
     }
+    console.log(deferred.size ? `${deferred.size} probes still fail after the extra rounds.` : 'The extra rounds settled every probe.')
   } finally { clearInterval(progress) }
-  const scanned = Object.fromEntries(selected.map(r => [r.key, classifyRecording(r, readIds.get(r.key)!, probes.get(r.key)!)]))
+  // What still fails: a HEAD that never answered says nothing about the file, so nothing is written. When the
+  // file answered but its timing data (or prefix) did not, the surah falls back (applyFallbacks).
+  const stuck = [...deferred.entries()]
+  const headFailing = stuck.filter(([, failures]) => failures.some(f => f.kind === 'head'))
+  const fallbackJobs = stuck.filter(([, failures]) => !failures.some(f => f.kind === 'head')).map(([job]) => job)
+  const verdict = afterRetryRounds(headFailing.length, fallbackJobs.length)
+  if (verdict === 'abort-head') throw new Error(`${headFailing.length} probes still fail their HEAD request after the extra rounds (${headFailing.slice(0, 10).map(([job]) => `${job.reciter.key} surah ${job.surah}`).join(', ')}${headFailing.length > 10 ? ', …' : ''}). This is not a 404/410, so it is not recorded as unreachable. Nothing was written.`)
+  if (verdict === 'abort-many') throw new Error(`${fallbackJobs.length} probes (more than ${MAX_FALLBACKS}) still fail to get their timing data after the extra rounds: the source looks down. Nothing was written.`)
+  const scanned: Record<string, RecordingSupport> = Object.fromEntries(selected.map(r => [r.key, classifyRecording(r, readIds.get(r.key)!, probes.get(r.key)!)]))
+  const fallbacks: Fallback[] = []
+  for (const key of new Set(fallbackJobs.map(job => job.reciter.key))) {
+    const result = applyFallbacks(key, scanned[key]!, old?.catalog[key], fallbackJobs.filter(job => job.reciter.key === key).map(job => job.surah))
+    scanned[key] = result.support
+    fallbacks.push(...result.fallbacks)
+  }
+  for (const f of fallbacks) console.log(`Fallback ${f.kept ? 'kept the earlier result' : 'left out as timing-error'}: ${f.key} surah ${f.surah}`)
+  if (report) await writeFile(report, fallbackReport(fallbacks), 'utf8')
   summary(scanned, old?.catalog)
   console.log(`Failed timing requests: ${timingFailures}; failed prefixes: ${prefixFailures}; unknown CBR durations: ${unknownDurations}`)
   if (!only && old) for (const key of Object.keys(old.catalog).sort()) if (!scanned[key]) console.log(`Removed recording: ${key}`)
