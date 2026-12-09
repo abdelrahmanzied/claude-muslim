@@ -1,6 +1,8 @@
 // The band's look on desktop: the athkar lab's own rules, in the lab's order,
 // the ones its band uses in every sky, Frame, color and state.
 
+import { AREF_RUQAA_FAMILY } from '../../shared/font/index.ts'
+
 export const BAND_CSS = `
 * {box-sizing: border-box;}
 button:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px;}
@@ -71,7 +73,7 @@ button:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px;}
 .sky {--b-track: rgba(255,255,255,.32); border: 1px solid rgba(255,255,255,.22);}
 .sky.light-ink {--scrim: linear-gradient(rgba(8, 12, 30, .30), rgba(8, 12, 30, .30)); --b-ink: #ffffff; --b-dim: rgba(255,255,255,.82); --b-acc: #ffffff; --b-soft: rgba(255,255,255,.35); --b-on: #2a2440;}
 .cover {display: grid; gap: 8px; justify-items: center; text-align: center; padding: 10px 8px;}
-.cover-title {font-family: var(--font-cover, "Aref Ruqaa", serif); font-size: 30px; line-height: 1.5; color: var(--b-acc); direction: rtl;}
+.cover-title {font-family: var(--font-cover, ${AREF_RUQAA_FAMILY}); font-size: 30px; line-height: 1.5; color: var(--b-acc); direction: rtl;}
 .cover-keys {display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; justify-items: start; align-items: center; gap: 7px 28px; font: 500 10.5px/1 var(--font-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--b-dim);}
 .cover-keys .kc {height: 17px; min-width: 17px; padding: 0 5px; font: 500 9.5px/1 var(--font-ui); letter-spacing: .03em; color: var(--b-ink); border: 1px solid color-mix(in srgb, var(--b-ink) 28%, transparent); border-radius: 5px; background: color-mix(in srgb, var(--b-ink) 7%, transparent); opacity: 1;}
 .cover-keys span {display: inline-flex; gap: 3px; align-items: center; line-height: 17px;}

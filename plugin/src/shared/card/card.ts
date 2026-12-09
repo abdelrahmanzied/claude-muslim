@@ -123,9 +123,6 @@ export const isCardMessage = (value: unknown): value is CardMessage => {
   return m.act === 'hide' || m.act === 'enter' || m.act === 'leave'
 }
 
-export const fontFace = (family: string, weight: number, data: string) =>
-  `@font-face { font-family: "${family}"; font-weight: ${weight}; src: url(data:font/woff2;base64,${data}) format("woff2"); }`
-
 // The card's own rules: the box, and the × at its top left, a round 20px
 // target, quiet until lit or hovered. A feature's CSS comes after them.
 export const CARD_CSS = `

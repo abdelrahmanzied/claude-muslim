@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.1.2
+## 0.2.0
 
 - Thikr: while a prayer's countdown is open (with a saved city), each turn opens with the call to pray, «حَيَّ عَلَى الصَّلَاةِ · العصر بعد ١٠ د», for its reading time, then the usual phrases begin. On Fridays Dhuhr reads «الجمعة». Salawat and istighfar modes show it first and then hold their phrase. Nothing changes outside the countdown.
+- Desktop: the Muslim pane and the athkar, athan and Al-Kahf cards are drawn again on macOS and Windows. After the Claude app's latest update they showed only a line of plain text (or an empty card with the title). They now use your system's Arabic font (or Tajawal and Aref Ruqaa if you have them installed) instead of the two fonts the mod used to bring, because the Claude app no longer allows a mod to bring its own font.
 - Quran: the reciter list, and which surahs play for each reciter, are now checked against MP3Quran every week, and each change comes out as its own small update. A surah that plays today stays in the list when MP3Quran's timing data for it fails during a weekly check; it is only left out when it is new and could not be checked.
 
 ## 0.1.1

@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { REST_PX, closeArea, frameOf } from '../../src/shared/card/card.ts'
 import { isOnPlay, alkahfFrame, alkahfInner, alkahfLayout, alkahfSvg, playArea, playHitArea, type AlkahfCardProps } from '../../src/features/friday/card.ts'
 import { ALKAHF_BROWSER, ALKAHF_PLAY, ALKAHF_TITLE, alkahfSubtitle } from '../../src/features/friday/logic.ts'
+import { AREF_RUQAA_FAMILY } from '../../src/shared/font/index.ts'
 
 const props = (inBrowser: boolean, reciter = 'ماهر المعيقلي'): AlkahfCardProps => ({ isActive: true, now: 5000, startedAt: 2000, accent: 'orange', reciter, inBrowser, width: 800, card: { ch: 8.4, lh: 20 } })
 const VIEW = { hoverClose: false, hoverAction: false, columns: 0, gone: 0 }
@@ -13,7 +14,7 @@ test('the desktop card is the shared card at the folded row: title in Ruqaa, sub
   expect(svg).toContain('<span class="sub">يوم الجمعة · بصوت ماهر المعيقلي</span>')
   expect(svg).toContain(`>${ALKAHF_PLAY}</span>`)
   expect(svg).toContain('class="x xabs">×</span>')
-  expect(svg).toContain('font-family: "Aref Ruqaa"')
+  expect(svg).toContain(`font-family: ${AREF_RUQAA_FAMILY}`)
   expect(svg).toContain('font-size: 17px')
   expect(svg).toContain('kbx-root running')
   // The athkar frame look's classes, a row like the folded one, and no border or clipping of its own.

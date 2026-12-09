@@ -5,6 +5,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import { ATHKAR } from '../../src/features/athkar/data.ts'
 import { emptyDay, listFor, TITLE } from '../../src/features/athkar/logic.ts'
 import { stripTashkeel } from '../../src/shared/arabic/visual.ts'
+import { TAJAWAL_FAMILY } from '../../src/shared/font/index.ts'
 
 const SURFACES = ['terminal', 'desktop'] as const
 
@@ -124,7 +125,7 @@ test('the desktop band draws in Tajawal at the slot width', async ($, on) => {
   engineBand(on)
   const ui = await $.ui.mount(band('desktop'))
   const svg = await ui.find({ in: 'athkar', type: 'Svg' })
-  expect(String(svg?.props.source)).toContain('font-family: "Tajawal"')
+  expect(String(svg?.props.source)).toContain(`--font-band: ${TAJAWAL_FAMILY}`)
   // Over the desktop's card it asks for the widest Svg and the desktop narrows it to the slot.
   expect(svg?.props.width).toBe(4096)
   const root = String(svg?.props.source).split('>')[0]

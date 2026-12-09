@@ -6,6 +6,7 @@ import { paneModel, quranLayout, textLines } from '../../src/features/muslim-pan
 import { CLOSED_SETTINGS, CATEGORIES, DEFAULT_SETTINGS, SETTINGS_BODY_TOP, QURAN_SETTINGS_NOTE, QURAN_SETTINGS_NOTE_H, settingsBody } from '../../src/features/muslim-pane/settings.ts'
 import { paneAlt, paneSvg, paletteCss } from '../../src/features/muslim-pane/view.ts'
 import { FEATURE_ICONS } from '../../src/shared/icon/index.ts'
+import { TAJAWAL_FAMILY } from '../../src/shared/font/index.ts'
 
 const NOW = 1_700_000_000_000
 const feeds = {
@@ -142,10 +143,11 @@ test('hover lights the hovered target only, and text is escaped', () => {
   expect(paneAlt(paneModel(feeds, NOW, 360, 'orange'))).toContain('سورة البقرة')
 })
 
-test('the pane is transparent and uses the shared Tajawal face', () => {
+test('the pane is transparent and names the Tajawal stack without embedding it', () => {
   const svg = paneSvg(paneModel(feeds, NOW, 360, 'orange'))
-  expect(svg).toContain('font-family:Tajawal')
-  expect(svg).toContain('data:font/woff2;base64,')
+  expect(svg).toContain(`font-family:${TAJAWAL_FAMILY}`)
+  expect(svg).not.toContain('@font-face')
+  expect(svg).not.toContain('data:font')
   expect(svg).not.toContain('--panel')
   expect(svg).toMatch(/\.dp\{[^}]*background:transparent/)
   expect(svg).toMatch(/\.dcard\{[^}]*background:transparent/)

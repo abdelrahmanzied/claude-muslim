@@ -9,12 +9,13 @@ import { alkahfSvg } from '../../../src/features/friday/card.ts'
 import type { AlkahfCardProps } from '../../../src/features/friday/card.ts'
 import { paneModel } from '../../../src/features/muslim-pane/model.ts'
 import { paneSvg } from '../../../src/features/muslim-pane/view.ts'
+import { TAJAWAL_FAMILY } from '../../../src/shared/font/index.ts'
 import { avatarSvg } from '../../../src/shared/quran-avatar/index.ts'
 import { athanSvg, cardVerse } from '../../../src/features/salah/card.ts'
 import type { AthanCardProps } from '../../../src/features/salah/card.ts'
 
 // The engine refuses a Client or Svg tree that serializes to more than 100000 characters, and the card then draws nothing.
-// Every desktop card's tree stays under CAP with headroom; embed font subsets, not whole fonts (DESIGN.md, the card shell).
+// Every desktop card's tree stays under CAP with headroom; the photo is what weighs (DESIGN.md, the card shell).
 const ENGINE_CAP = 100_000
 const CAP = 95_000
 
@@ -78,26 +79,31 @@ const cards = (): Record<string, string> => {
   return out
 }
 
-// Measured 2026-11-14 (JSON-serialized picture at 200 columns): the athan card 84.7K, 94.0K with the verse; the pane 88.5K;
-// the athkar band 60K reading open, 93.9K folded, 95.0K cover open, 98.7K finale; the Al-Kahf card 95.2K.
-// These three are already above the headroom and fit the cap barely: they must not grow, and want their own font subsets.
-const TIGHT = new Set(['athkar cover open', 'athkar finale', 'alkahf'])
-const TIGHT_CAP = 99_000
+// Measured 2026-12-09 (JSON-serialized picture at 200 columns), with no embedded font: the athan card 43.0K, 44.7K with the verse;
+// the pane 41.4K; the athkar band 26.4K to 31.3K (finale); the Al-Kahf card 13.6K. The photo (about 40K) is what weighs now.
 
 test('every desktop card tree stays under the engine\'s 100000-character cap, with headroom', () => {
   const over: string[] = []
   for (const [name, svg] of Object.entries(cards())) {
     const size = JSON.stringify({ svg }).length
-    if (size >= (TIGHT.has(name) ? TIGHT_CAP : CAP)) over.push(`${name}: ${size}`)
+    if (size >= CAP) over.push(`${name}: ${size}`)
   }
   expect(over).toEqual([])
-  expect(TIGHT_CAP).toBeLessThan(ENGINE_CAP)
+  expect(CAP).toBeLessThan(ENGINE_CAP)
 })
 
-test('the athan card embeds the Jumu\'ah verse font only when the verse shows', () => {
+// The desktop draws an Svg as a plain image and, from Claude Code 2.1.337, shows its alt text instead when it embeds a font.
+test('no desktop card or pane picture embeds a font', () => {
+  for (const [name, svg] of Object.entries(cards())) {
+    expect(svg.includes('@font-face'), `${name} has @font-face`).toBe(false)
+    expect(svg.includes('data:font'), `${name} has data:font`).toBe(false)
+  }
+})
+
+test('the athan card names Tajawal only when the Jumu\'ah verse shows', () => {
   const plain = athanSvg(athan(false, false), { hoverClose: false, columns: WIDE })
   const verse = athanSvg(athan(false, true), { hoverClose: false, columns: WIDE })
-  expect(plain).not.toContain('font-family: "Tajawal"')
-  expect(verse).toContain('font-family: "Tajawal"')
+  expect(plain).not.toContain(TAJAWAL_FAMILY)
+  expect(verse).toContain(TAJAWAL_FAMILY)
   expect(verse.length - plain.length).toBeLessThan(15_000)
 })

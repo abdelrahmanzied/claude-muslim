@@ -19,7 +19,7 @@ The card's geometry, type scale, palette and picker sheet are the Muslim pane's 
 - **Quiet playback hints.** «الوقت تقريبي» under the times, because the clock is approximate. Unavailable surahs and errors are dim text inside the card, with «إعادة المحاولة» on failure.
 - **Honest about the OS.** Where Claude Code plays no audio (Windows and Linux today), the card says so for that system only («الصوت غير مدعوم على Windows بعد، لذلك يفتح التشغيل في المتصفح»), never in general, and says Play opens the browser there. Play and Retry open the surah (or the picked quarter) in the browser at once; picks only select. A clip that "ends" at once is a failure, not an end: «تعذّر سماع …» with Retry, never a silent run through the surahs. Real Windows and Linux playback is tracked in [issue #32](https://github.com/abdelrahmanzied/claude-muslim/issues/32).
 - **Lists.** Reciter, surah and segment lists show everything with no pages. Search is Arabic-normalized substring (article letters kept); Arabic or Latin digits pick exact surah or reciter numbers. Segments are named by one formatter, `الربع ٥ - الآيات ١٥–٢٤`. The segment list appears only once a large recording has valid timing metadata.
-- **Well-formed picture.** Desktop parses the pane as XML: every nested `<svg>` carries `xmlns="http://www.w3.org/2000/svg"` (without it, it silently disappears), and the font and avatar are embedded, with no network assets. A test checks both.
+- **Well-formed picture.** Desktop parses the pane as XML: every nested `<svg>` carries `xmlns="http://www.w3.org/2000/svg"` (without it, it silently disappears), and the avatar is embedded and the font is a system stack (no `@font-face`), with no network assets. A test checks both.
 
 **No footer item.** The footer is one shared slot sized by Desktop and holds only `☾ Muslim` and salah's prayer line. Quran's `SessionMode` hook only reconnects the panel feeds and returns `next(e)` unchanged.
 
@@ -45,7 +45,7 @@ Windows and Linux only, until real playback there ([issue #32](https://github.co
 | --- | --- | --- |
 | Footer | SessionMode | Nothing on any surface; the Muslim pane is the way in |
 | `/quran` on Desktop | Muslim pane | Opens at the «القرآن الكريم» card, unfolded |
-| User plays | Muslim pane's Quran card | The player drawn by the Muslim pane's Client, hit-tested controls (two repeat buttons), RTL Arabic and embedded Tajawal; dim hints |
+| User plays | Muslim pane's Quran card | The player drawn by the Muslim pane's Client, hit-tested controls (two repeat buttons), RTL Arabic and the Tajawal font stack; dim hints |
 | `/quran` elsewhere | Terminal, mobile, vscode command reply | `Quran is a desktop feature: open the Muslim pane in the Claude desktop app.` |
 | Help/settings | Command reply on all surfaces | `/muslim help quran` (one row: `/quran`); Quran row in `/muslim` says desktop only |
 | Pane open failure from `/quran` | Quran CommandOutput | Dim error line for the matching invocation (exact args and returned reply text) |
@@ -80,7 +80,7 @@ Quran demo is deferred to a separate task and is not included in the shared sequ
 
 ## Checklist for a change
 
-- [ ] The Muslim pane's Quran card, embedded Tajawal and silent picks render on Desktop; no playback-error toasts (only the settings-reload stop note) and no footer item; a terminal gets the desktop-only `/quran` sentence.
+- [ ] The Muslim pane's Quran card, the Tajawal font stack and silent picks render on Desktop; no playback-error toasts (only the settings-reload stop note) and no footer item; a terminal gets the desktop-only `/quran` sentence.
 - [ ] Whole-surah audio, abort on stop/replacement, advance only on the active generation’s natural end; stop after 114.
 - [ ] A clip that ends before half its length (10 s unknown) stops on the not-played line with Retry and never advances; Windows and Linux always show the OS note and the browser link, and Play opens the browser without downloading.
 - [ ] Redraw timer runs only while playing; per-clip watchdog cancels on settlement; elapsed remains explicitly approximate.

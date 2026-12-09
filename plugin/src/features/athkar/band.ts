@@ -3,12 +3,12 @@ import { arabicDigits as ar } from '../../shared/digits/index.ts'
 import { ACCENTS, accentHex, type Accent } from '../../shared/color/index.ts'
 import { BAND_CSS, QUESTION_CSS } from './band-css.ts'
 import type { AthkarSet } from './logic.ts'
-import { AREF_RUQAA_BOLD, TAJAWAL_BOLD, TAJAWAL_REGULAR } from './fonts.ts'
+import { AREF_RUQAA_FAMILY, TAJAWAL_FAMILY } from '../../shared/font/index.ts'
 import type { Sky } from './logic.ts'
 import type { ReaderProps, Style } from './look.ts'
 import { stripTashkeel } from '../../shared/arabic/visual.ts'
 import { SIZE_DEFAULT } from '../../config.ts'
-import { CARD_BORDER_PX, CARD_FOOT, CARD_LINE, CARD_TOP, cardArea, cardHeight, cardHtml, cardSvg, closeArea as cardClose, fontFace, frameOf as cardFrame, pixelOf as cardPixel, type CardFrame } from '../../shared/card/card.ts'
+import { CARD_BORDER_PX, CARD_FOOT, CARD_LINE, CARD_TOP, cardArea, cardHeight, cardHtml, cardSvg, closeArea as cardClose, frameOf as cardFrame, pixelOf as cardPixel, type CardFrame } from '../../shared/card/card.ts'
 import { END_EMOJI_EM, END_TEXT_CHAR, HINT_CHAR, TEXT_WIDTH } from './metrics.ts'
 
 // The desktop band: the athkar lab's band, drawn as HTML and CSS inside one
@@ -97,7 +97,7 @@ const SKY_FX: Record<Sky, string> = {
 // The lab page's own colors and fonts, light and dark.
 const ROOT_LIGHT = '--desk-bg: #ffffff; --desk-side: #f7f6f2; --desk-ink: #1f1f1f; --desk-dim: #8b8b85; --desk-line: #e6e4dd; --claude-soft: #f8ebe2; --claude-faint: #fcf5f0; --green-soft: #d2ece0; --green-faint: #eef8f3; --yellow-soft: #f6eac8; --yellow-faint: #fdf8ea; --blue-soft: #dbe6f3; --blue-faint: #f1f5fa;'
 const ROOT_DARK = '--desk-bg: #1f1e1c; --desk-side: #262522; --desk-ink: #ecebe6; --desk-dim: #8f8d86; --desk-line: #34322e; --claude-soft: #3a2a22; --claude-faint: #2b2420; --green-soft: #133328; --green-faint: #0f231c; --yellow-soft: #3b3018; --yellow-faint: #272114; --blue-soft: #1c2a3d; --blue-faint: #161f2b;'
-const FONTS = '--font-band: "Tajawal", sans-serif; --font-ar: "Tajawal", sans-serif; --font-cover: "Aref Ruqaa", "Tajawal", serif; --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: ui-monospace, Menlo, monospace;'
+const FONTS = `--font-band: ${TAJAWAL_FAMILY}; --font-ar: ${TAJAWAL_FAMILY}; --font-cover: ${AREF_RUQAA_FAMILY}; --font-ui: system-ui, -apple-system, "Segoe UI", sans-serif; --font-mono: ui-monospace, Menlo, monospace;`
 
 // The open reading's vertical layout, in CSS pixels: padding above, the room
 // kept under the text for the progress line and the pill riding on its head
@@ -299,12 +299,10 @@ const bandContent = (m: BandModel) => {
 export const bandHtml = (m: BandModel) => cardHtml(cardFrameOf(m), { ...bandContent(m), css: '' })
 
 export const bandSvg = (m: BandModel) => {
-  const fonts = [fontFace('Tajawal', 400, TAJAWAL_REGULAR), fontFace('Tajawal', 700, TAJAWAL_BOLD)]
-  if (m.phase === 'cover' || m.finaleMs !== undefined || (m.phase === 'reading' && isFolded(m))) fonts.push(fontFace('Aref Ruqaa', 700, AREF_RUQAA_BOLD))
   // Both palettes, the app's appearance picks (as the Muslim pane does): dark
   // first, light under prefers-color-scheme. Nothing reads Claude Code's theme.
   const mainColors = (isDark: boolean) => Object.keys(ACCENTS).map(color => `--${color === 'orange' ? 'claude' : color}: ${accentHex(color as Accent, isDark)};`).join(' ')
-  const css = `${fonts.join('\n')}\n:root { ${ROOT_DARK} ${mainColors(true)} ${FONTS} }\n@media (prefers-color-scheme: light) { :root { ${ROOT_LIGHT} ${mainColors(false)} } }\n${BAND_CSS}\n${EXTRA_CSS}${m.phase === 'question' ? QUESTION_CSS : ''}`
+  const css = `:root { ${ROOT_DARK} ${mainColors(true)} ${FONTS} }\n@media (prefers-color-scheme: light) { :root { ${ROOT_LIGHT} ${mainColors(false)} } }\n${BAND_CSS}\n${EXTRA_CSS}${m.phase === 'question' ? QUESTION_CSS : ''}`
 
   return cardSvg(cardFrameOf(m), { ...bandContent(m), css })
 }

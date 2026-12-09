@@ -111,9 +111,9 @@ To see the Windows look on a Mac, a local patch that is never committed makes th
 - Before every plugin-initiated `$.config.set`, the writer first checks that its exact config row exists. If it is missing, Quran keeps playing, nothing is saved or navigated, and the existing reply/toast channel says `Not changed: run /reload-plugins, then try again.` A thrown `no /config row` error after that check receives the same friendly message, with the writer's existing rollback. When the row exists, a shared transient signal stops active Quran playback or preparation and shows one toast: `Quran stopped: changing a setting reloads the player.` Nothing playing means no stop and no toast. The writer awaits the stop before saving. Changes outside the plugin (including `/config`) and other module reloads cannot be intercepted: they can still orphan a clip by losing its AbortController, leaving it audible until the surah ends. `session.start` clears stale tracking and never resumes or advances it.
 - Duration probing uses the OS temporary folder and the verified Desktop curl behavior. The API types describe processes as CLI-only; duration-probe failures are silent. Large-recording playback needs curl Range requests; unavailable curl or rejected ranges show a feature error and retry.
 
-## Embedded font
+## Font
 
-Tajawal Regular and Bold (google/fonts, OFL in `plugin/src/shared/font/fonts/OFL.txt`) are embedded via `@font-face` as WOFF2 data URIs in `plugin/src/shared/font/tajawal-embedded.ts` (shared with the Muslim pane). Full TTF base64 totals about 160 KB and cannot fit this build’s 100 KB Client tree limit; WOFF2 subsets (Basic Latin, Latin-1, the Arabic blocks, punctuation, arrows and shapes, every layout feature kept) are about 48 KB combined, which leaves room for the full Muslim pane. No font network request is needed.
+The Muslim pane's picture names the Tajawal stack in `plugin/src/shared/font/index.ts` (Tajawal when installed, then an Arabic system font) and embeds no font: since Claude Code 2.1.337 the desktop shows the alt text for an Svg that embeds one (DESIGN.md). No font network request is needed.
 
 ## Design
 
@@ -129,7 +129,7 @@ Tajawal Regular and Bold (google/fonts, OFL in `plugin/src/shared/font/fonts/OFL
 | `plugin/src/shared/quran-avatar/` | Embedded vector avatar with playback-linked motion and still pose |
 | `card.ts` | Pure player model (status, times, progress, repeat, avatar clock) |
 | `pane.ts` | Pure model for the Muslim pane's card feed, option lists and pick-message validation |
-| `plugin/src/shared/font/` (`tajawal-embedded.ts`, `fonts/OFL.txt`, `index.ts`; shared with the Muslim pane) | Full Tajawal WOFF2 data and OFL licence |
+| `plugin/src/shared/font/index.ts` (shared with the Muslim pane) | The Tajawal and Aref Ruqaa font stacks |
 | `catalog-data.ts` | Generated filtered recordings (`key`, `name`, `label`, `server`) and all 114 surah names in order; the sole runtime catalog |
 | `catalog.ts` | Filtering, labels, command name matching, uncapped substring/number search, URL building |
 | `mp3.ts` | Pure frame, ID3, Xing/CBR, Content-Range and base64 parsing |
