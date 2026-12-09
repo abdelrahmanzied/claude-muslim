@@ -3,16 +3,15 @@
 // its time. Pure: install.tsx reads the photo and draws it; athan-card.tsx
 // builds the picture on the drawing thread.
 
-import { cardHeight, cardSvg, drawWidthOf, closeArea, fontFace, frameOf, pixelOf, REST_PX, type CardFrame } from '../../shared/card/card.ts'
+import { cardHeight, cardSvg, drawWidthOf, closeArea, frameOf, pixelOf, REST_PX, type CardFrame } from '../../shared/card/card.ts'
 import type { CardProps, CardView } from '../../shared/card/client.tsx'
 import { arabicDigits, athanText, IN_MS } from '../../shared/pray/line.ts'
 import type { Pray } from '../../shared/pray/names.ts'
 import { accentHex, type Accent } from '../../shared/color/index.ts'
-import { ARUQAA_BOLD } from './card-font.ts'
+import { AREF_RUQAA_FAMILY, TAJAWAL_FAMILY } from '../../shared/font/index.ts'
 import { isFriday } from '../../shared/friday/index.ts'
 import { ayahInBrackets, jumuahVerse } from '../../shared/friday/jumuah-ayah.ts'
 import { withTashkeel } from '../../shared/arabic/visual.ts'
-import { TAJAWAL_JUMUAH } from './jumuah-font.ts'
 
 // The «ابدأ أذكار بعد الصلاة» button is on every athan card but Jumu'ah's (Dhuhr on a Friday): the person goes to the prayer first.
 export const offersAfterSalah = (pray: Pray, at: number): boolean => !(pray === 'dhuhr' && isFriday(at))
@@ -58,7 +57,7 @@ export const athanFrame = (p: Pick<AthanCardProps, 'width' | 'card' | 'isFolded'
 })
 
 export const START_LABEL = 'ابدأ أذكار بعد الصلاة'
-// Aref Ruqaa Bold label at 15px: ~93px; the monospace space + arrow at
+// Aref Ruqaa Bold label at 15px (measured with the font; a system fallback is an estimate): ~93px; the monospace space + arrow at
 // 12px: ~14.4px. Use these text metrics for both the drawn span and its target.
 const START_WIDTH = 93 + 14.4
 const START_HEIGHT = 24
@@ -88,12 +87,11 @@ export const isOnStart = (p: AthanCardProps, x: number, y: number, columns: numb
 // The photo is a 640 by 80 strip cut from the original, a little above its
 // middle; `cover` fits it to the card's width. The words are white on it, and so is the ×.
 const css = (photo: string, accent: Accent) => [
-  fontFace('Aref Ruqaa', 700, ARUQAA_BOLD),
   // The start control's main color: dark first, light when the app is light (as the Muslim pane does).
   `.band.athan { --start-accent: ${accentHex(accent, true)}; }`,
   `@media (prefers-color-scheme: light) { .band.athan { --start-accent: ${accentHex(accent, false)}; } }`,
   '.band.athan { height: 100%; border-radius: 10px; overflow: hidden; direction: rtl; color: #fff; --b-ink: #fff; --b-dim: rgba(255,255,255,.75);',
-  '  font-family: "Aref Ruqaa", serif; font-weight: 700; display: flex; flex-direction: column; justify-content: center;',
+  `  font-family: ${AREF_RUQAA_FAMILY}; font-weight: 700; display: flex; flex-direction: column; justify-content: center;`,
   '  padding: var(--ay, 0px) calc(36px + var(--ax, 0px));',
   `  background: linear-gradient(rgba(0,0,0,.35), rgba(0,0,0,.7)), url(data:image/jpeg;base64,${photo}) center 50% / cover; }`,
   '.athan .main { font-size: 26px; line-height: 1.5; }',
@@ -101,7 +99,7 @@ const css = (photo: string, accent: Accent) => [
   '.athan.rest .main, .athan.rest .time { font-size: 17px; line-height: 1; }',
   `.athan .start { position: absolute; left: calc(${START_LEFT}px + var(--ax, 0px)); top: 50%; transform: translateY(-50%);`,
   `  width: ${START_WIDTH}px; height: ${START_HEIGHT}px; display: flex; align-items: center; direction: ltr;`,
-  '  font: 700 15px/1 "Aref Ruqaa", serif; color: #fff; white-space: nowrap; cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,.8); }',
+  `  font: 700 15px/1 ${AREF_RUQAA_FAMILY}; color: #fff; white-space: nowrap; cursor: pointer; text-shadow: 0 1px 3px rgba(0,0,0,.8); }`,
   '.athan .start-label { width: 93px; direction: rtl; }',
   '.athan .start-arrow { font: 400 12px/1 monospace; white-space: pre; }',
   '.athan .start.hot { color: var(--start-accent); filter: brightness(1.15); }',
@@ -131,12 +129,11 @@ export const versePlacement = (f: CardFrame): 'beside' | 'slide' =>
 export const shownVerse = (p: Pick<AthanCardProps, 'isFolded' | 'verse'>): AthanCardProps['verse'] => (p.isFolded ? undefined : p.verse)
 
 const verseCss = () => [
-  fontFace('Tajawal', 400, TAJAWAL_JUMUAH),
   '.athan.verse { flex-direction: row; justify-content: flex-start; align-items: center; gap: ' + VERSE_GAP + 'px; }',
   '.athan.verse .head { flex: none; display: flex; flex-direction: column; justify-content: center; white-space: nowrap; }',
   '.athan .side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }',
-  '.athan .ayah { font: 400 13px/1.55 Tajawal, sans-serif; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); text-align: right; direction: rtl; }',
-  '.athan .ref { font: 400 11.5px/1.3 Tajawal, sans-serif; color: rgba(255,255,255,.78); white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.8); }',
+  `.athan .ayah { font: 400 13px/1.55 ${TAJAWAL_FAMILY}; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); text-align: right; direction: rtl; }`,
+  `.athan .ref { font: 400 11.5px/1.3 ${TAJAWAL_FAMILY}; color: rgba(255,255,255,.78); white-space: nowrap; text-shadow: 0 1px 3px rgba(0,0,0,.8); }`,
   // The slide: the verse's start is at the right edge at once and the text moves right, so later words come in from the left; faded at both ends.
   '.athan .track { flex: 1; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to left, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(to left, transparent, #000 18px, #000 calc(100% - 18px), transparent); }',
   '.athan .move { display: inline-flex; gap: 10px; align-items: baseline; white-space: nowrap; padding-left: 100%; animation: jslide 26s linear infinite; }',

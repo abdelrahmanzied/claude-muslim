@@ -185,6 +185,11 @@ for (const style of ['sky', 'frame'] as const) {
     const model = async () => (await ui.find({ type: 'Client', key: 'muslim-pane' }))!.props.props as PaneModel
     expect((await model()).athkar).toMatchObject({ isAvailable: true, isDone: false, progress: 0 })
     expect(String((await ui.find({ in: 'muslim-pane', type: 'Svg' }))?.props.source)).toContain('✓ أتممتُها')
+    // The desktop draws a picture as a plain image and shows the alt text if it embeds a font.
+    for (const source of [String((await ui.find({ in: 'muslim-pane', type: 'Svg' }))?.props.source), String((await reader.find({ in: 'athkar', type: 'Svg' }))?.props.source)]) {
+      expect(source).not.toContain('@font-face')
+      expect(source).not.toContain('data:font')
+    }
     // Finish sits between «إعادة» and «ابدأ» in the same RTL row.
     const finish = athkarRow(420).finish
     const fine = { x: (finish.x0 + finish.x1) / 2 * 50 / 420, y: (ATHKAR_Y + KROW_TOP + 18) * 40 / PANE_HEIGHT }

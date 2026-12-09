@@ -1,4 +1,4 @@
-// Each thikr's width on one line in CSS pixels, at 16px Tajawal: per line of
+// Each thikr's width on one line in CSS pixels, at 16px Tajawal (measured; an estimate for the system fonts pictures now use): per line of
 // its text, the morning wording then the evening one where it differs. The
 // desktop band is a picture of fixed height, so the height is worked out from
 // these. Measured in a browser with the fonts in fonts.ts; remeasure when the
@@ -37,7 +37,7 @@ export const TEXT_WIDTH: Record<string, { m: readonly number[]; e?: readonly num
 }
 
 // Closing greeting (logic.ts END), measured with CoreText at 16px using
-// TAJAWAL_REGULAR from fonts.ts: words plus trailing space = 60.432px with
+// Tajawal Regular (the embedded font file is gone; widths are an estimate for system fonts): words plus trailing space = 60.432px with
 // tashkeel, 60.336px without. Divide by the 10 visible characters (including
 // spaces), not UTF-16 length: Arabic marks have no independent advance.
 // The emoji uses the platform fallback, not Tajawal: measured 21px on macOS;
@@ -48,7 +48,7 @@ export const END_EMOJI_EM = 1.5
 export const HINT_CHAR = 0.602
 
 // After-salah widths: reuse the identical Quran passages above. New duas
-// measured with CoreText at 16px using the embedded Tajawal Regular font,
+// measured with CoreText at 16px using the Tajawal Regular font (an estimate for the system fonts pictures now use),
 // with the authored tashkeel and punctuation retained.
 TEXT_WIDTH['66-istighfar'] = { m: [77] }
 TEXT_WIDTH['66-salam'] = { m: [376] }

@@ -33,8 +33,6 @@ export type CardView = {
 export type CardPicture = { svg: string; alt: string; frame: CardFrame; action?: { x0: number; x1: number; y0: number; y1: number } }
 
 type Local = {
-  // The region's size last reported to the hooks module.
-  size: string
   // When a press lit the card here, ahead of the hooks module's answer.
   litAt?: number
   hoverClose?: boolean
@@ -52,15 +50,19 @@ export const cardClient = <P extends CardProps>(build: (props: P, view: CardView
   let shown: CardPicture | undefined
   // When the hooks module's picture last changed (its own clock reading, and ours then).
   const seen = { now: -1, at: 0 }
+  // The region's size last reported to the hooks module. Kept out of the
+  // instance's state: a size that moves while the desktop lays out the frame
+  // would set state on every render, and the engine unmounts a render loop.
+  let posted = ''
 
   return (props, surface) => {
     const { Box } = surface.elements
-    const local: Local = surface.state ?? { size: '' }
+    const local: Local = surface.state ?? {}
 
     const size = `${surface.columns}x${surface.rows}`
-    if (surface.columns > 0 && size !== local.size) {
+    if (surface.columns > 0 && size !== posted) {
+      posted = size
       surface.post({ act: 'size', columns: surface.columns, rows: surface.rows })
-      surface.setState({ ...local, size })
     }
 
     surface.onPointer(event => {
@@ -107,7 +109,9 @@ export const cardClient = <P extends CardProps>(build: (props: P, view: CardView
     // Svg is not in the region's element table, so it is named by its tag.
     // Over the desktop's card the picture asks for the widest an Svg may be:
     // the desktop caps it at the slot (max-width: 100%), so it takes the slot's
-    // own width whatever the app's font or text size.
+    // own width whatever the app's font or text size. The desktop draws it as a plain
+    // image (Claude Code 2.1.337+): it must not embed a font (the desktop then shows
+    // the alt text), so the picture names system fonts.
     const svg: SvgProps = { source: picture.svg, alt: picture.alt, width: picture.frame.card ? SVG_MAX_PX : width, height }
 
     // The picture is the region, so a click anywhere on it reaches here.

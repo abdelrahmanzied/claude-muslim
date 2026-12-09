@@ -12,6 +12,7 @@ import { athanText } from '../../src/shared/pray/line.ts'
 import { salahHelp } from '../../src/features/salah/help.ts'
 import { demoDuration as afterDuration } from '../../src/features/athkar/demo.ts'
 import { DEMO_FOLDED_MS, DEMO_OPEN_MS } from '../../src/features/salah/demo.ts'
+import { AREF_RUQAA_FAMILY, TAJAWAL_FAMILY } from '../../src/shared/font/index.ts'
 
 const MUNICH = { salahPlace: 'Munich, Germany; 48.1372, 11.5755; Europe/Berlin; DE' }
 const NOW = Date.parse('2026-10-10T10:00:00Z')
@@ -42,11 +43,11 @@ const engineBand = (on: On, surface: 'desktop' | 'terminal' = 'desktop') => {
 
 const props = (photo: string, pray: 'maghrib' | 'fajr', time: string) => ({ isActive: true, isFolded: false, now: 0, pray, at: 0, time, photo, width: 800, card: { ch: 8.4, lh: 20 } })
 
-test('the card markup: the shared card holding the photo, the font and both lines in Arabic', { options: { ...ATHKAR_QUIET } }, async () => {
+test('the card markup: the shared card holding the photo and both lines in Arabic', { options: { ...ATHKAR_QUIET } }, async () => {
   const svg = athanSvg(props('QUJD', 'maghrib', '18:05'), { hoverClose: false, columns: 0 })
 
   expect(svg).toContain('data:image/jpeg;base64,QUJD')
-  expect(svg).toContain('data:font/woff2;base64,')
+  expect(svg).not.toContain('data:font')
   expect(svg).toContain('حان وقت صلاة المغرب')
   expect(svg).toContain('١٨:٠٥')
   expect(svg).toContain('class="x xabs">×</span>')
@@ -558,7 +559,7 @@ for (const isFolded of [false, true]) {
       expect(svg).toContain('class="start hot"')
       expect(svg).toContain('<span class="start-arrow">← </span><span class="start-label">')
       expect(svg).toContain('left: calc(35px + var(--ax, 0px))')
-      expect(svg).toContain('font: 700 15px/1 "Aref Ruqaa", serif; color: #fff')
+      expect(svg).toContain(`font: 700 15px/1 ${AREF_RUQAA_FAMILY}; color: #fff`)
       expect(svg).toContain('color: var(--start-accent); filter: brightness(1.15)')
       expect(svg).not.toContain('has-start')
       expect(svg).not.toContain('--start-ink')
@@ -625,7 +626,7 @@ test('Friday Dhuhr draws the verse and its reference, in Tajawal, inside the bra
   const svg = athanSvg({ ...verseProps(840, false), canStart: offersAfterSalah('dhuhr', FRI) }, view(840))
   expect(svg).toContain('\ufd3f' + JUMUAH_AYAH + '\ufd3e')
   expect(svg).toContain('<div class="ref">' + JUMUAH_REF + '</div>')
-  expect(svg).toContain('font-family: "Tajawal"')
+  expect(svg).toContain(`13px/1.55 ${TAJAWAL_FAMILY}`)
   expect(svg).not.toContain(START_LABEL)
   expect(svg).toContain('class="band athan active verse"')
 })
@@ -677,14 +678,14 @@ test('the verse never grows the card: the frame is the same with and without it'
   }
 })
 
-test('folded, Jumu\'ah\'s card shows no verse, no reference and no verse font: the plain athan card, same as before the verse', () => {
+test('folded, Jumu\'ah\'s card shows no verse, no reference and no verse styles: the plain athan card, same as before the verse', () => {
   for (const width of [480, 900]) {
     const folded = athanSvg(verseProps(width, true), view(width))
     const plain = athanSvg({ ...props('QUJD', 'fajr', '12:30'), pray: 'dhuhr', at: FRI, width, isFolded: true }, view(width))
     expect(folded).toBe(plain)
     expect(folded).not.toContain(JUMUAH_REF)
     expect(folded).not.toContain('jslide')
-    expect(folded).not.toContain('font-family: "Tajawal"')
+    expect(folded).not.toContain(TAJAWAL_FAMILY)
     expect(folded).not.toContain(' verse')
     expect(shownVerse(verseProps(width, true))).toBeUndefined()
     expect(shownVerse(verseProps(width, false))).toEqual(cardVerse('dhuhr', FRI, true))

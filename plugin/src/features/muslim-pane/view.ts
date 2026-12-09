@@ -4,7 +4,7 @@ import { ATHKAR_SETS, athkarRowTop, KMENU_TOP, KMENU_PAD, KMENU_ROW_H, KMENU_GAP
 // bordered cards, a header with a chevron and a value, icon rows, a toggle,
 // a thin progress bar, round controls). Pure: no $.
 
-import { TAJAWAL_FAMILY, tajawalFontFaceCss } from '../../shared/font/index.ts'
+import { TAJAWAL_FAMILY } from '../../shared/font/index.ts'
 import { accentHex } from '../../shared/color/index.ts'
 import { FEATURE_ICONS } from '../../shared/icon/index.ts'
 import {
@@ -373,7 +373,7 @@ const paneTop = `<div class="pane-top">${avatar(AVATAR_H)}<span>مُسلِم</sp
 
 export const paneSvg = (m: PaneModel, hover: PaneAct | null = null): string => {
   const width = m.width, height = cardRects(m.folds, m.settings.state, m.settings.options, quranLayout(m), m.athkarMenu).height
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" class="dp${m.theme ? ` theme-${m.theme}` : ''}" dir="rtl"><style>${tajawalFontFaceCss()}${paletteCss('.dp', m.color)}${CSS}${ATHKAR_CSS}${m.width <= 380 ? ".reset-label{display:none}" : ""}${SETTINGS_CSS}</style>${paneTop}${prayerCard(m, hover)}${quranCard(m, hover)}${athkarCard(m, hover)}${settingsCard(m, hover)}</div></foreignObject></svg>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" class="dp${m.theme ? ` theme-${m.theme}` : ''}" dir="rtl"><style>${paletteCss('.dp', m.color)}${CSS}${ATHKAR_CSS}${m.width <= 380 ? ".reset-label{display:none}" : ""}${SETTINGS_CSS}</style>${paneTop}${prayerCard(m, hover)}${quranCard(m, hover)}${athkarCard(m, hover)}${settingsCard(m, hover)}</div></foreignObject></svg>`
 }
 
 export const paneAlt = (m: PaneModel): string =>

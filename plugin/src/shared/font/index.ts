@@ -1,10 +1,8 @@
-// Shared Tajawal face for drawn desktop panes: Tajawal Regular (400) and Bold (700),
-// as @font-face rules with the WOFF2 inlined as data URIs (SIL OFL: fonts/OFL.txt).
-// Pure: no $. Used by the Muslim pane.
+// The font stacks every desktop picture names. A picture is drawn by the desktop as a plain image,
+// which refuses an Svg that embeds a font (Claude Code 2.1.337+), so nothing here is embedded:
+// Tajawal and Aref Ruqaa are used when the person has them installed (SIL OFL), and each stack
+// falls back to an Arabic-friendly system font on macOS, Windows and Linux.
 
-import { TAJAWAL_BOLD_WOFF2, TAJAWAL_REGULAR_WOFF2 } from './tajawal-embedded.ts'
+export const TAJAWAL_FAMILY = 'Tajawal, "Geeza Pro", "Segoe UI", "Noto Sans Arabic", "DejaVu Sans", sans-serif'
 
-export const TAJAWAL_FAMILY = 'Tajawal,sans-serif'
-
-export const tajawalFontFaceCss = (): string =>
-  `@font-face{font-family:Tajawal;font-weight:400;src:url(data:font/woff2;base64,${TAJAWAL_REGULAR_WOFF2}) format('woff2')}@font-face{font-family:Tajawal;font-weight:700;src:url(data:font/woff2;base64,${TAJAWAL_BOLD_WOFF2}) format('woff2')}`
+export const AREF_RUQAA_FAMILY = '"Aref Ruqaa", "Diwan Thuluth", "Traditional Arabic", "Noto Naskh Arabic", serif'

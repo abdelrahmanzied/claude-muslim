@@ -7,11 +7,10 @@
 // or «↗ افتح في المتصفح» where the surah opens in the browser) and the × at the left.
 // Pure: install.tsx supplies the props; card.tsx builds the picture on the drawing thread.
 
-import { LINE_PX, REST_PX, cardSvg, closeArea, drawWidthOf, fontFace, frameOf, pixelOf, type CardFrame } from '../../shared/card/card.ts'
+import { LINE_PX, REST_PX, cardSvg, closeArea, drawWidthOf, frameOf, pixelOf, type CardFrame } from '../../shared/card/card.ts'
 import type { CardProps, CardView } from '../../shared/card/client.tsx'
 import { accentHex, type Accent } from '../../shared/color/index.ts'
-import { AREF_RUQAA_BOLD } from '../../shared/font/aref-ruqaa-embedded.ts'
-import { TAJAWAL_BOLD_WOFF2, TAJAWAL_REGULAR_WOFF2 } from '../../shared/font/tajawal-embedded.ts'
+import { AREF_RUQAA_FAMILY, TAJAWAL_FAMILY } from '../../shared/font/index.ts'
 import { avatarSvg } from '../../shared/quran-avatar/index.ts'
 import { ALKAHF_BROWSER, ALKAHF_PLAY, ALKAHF_TITLE, alkahfSubtitle } from './logic.ts'
 
@@ -100,9 +99,6 @@ const css = (accent: Accent, inBrowser: boolean, inner: number) => {
   const l = alkahfLayout(inBrowser, inner)
 
   return [
-    fontFace('Tajawal', 400, TAJAWAL_REGULAR_WOFF2),
-    fontFace('Tajawal', 700, TAJAWAL_BOLD_WOFF2),
-    fontFace('Aref Ruqaa', 700, AREF_RUQAA_BOLD),
     `:root { --ink: #ecebe6; --dim: #8f8d86; --bg: #1f1e1c; --acc: ${accentHex(accent, true)}; }`,
     `@media (prefers-color-scheme: light) { :root { --ink: #1f1f1f; --dim: #8b8b85; --bg: #ffffff; --acc: ${accentHex(accent, false)}; } }`,
     '.band { color: var(--ink); --b-ink: var(--ink); --b-dim: var(--dim); --b-acc: var(--acc); }',
@@ -112,11 +108,11 @@ const css = (accent: Accent, inBrowser: boolean, inner: number) => {
     '@media (prefers-color-scheme: light) { .band.bg-frame { background: var(--bg); } }',
     '@media (prefers-reduced-motion: reduce) { .band.band.al-breathe.active { animation: none; } }',
     // One box the picture's size; one row height (--row) every part stays within; the room left over is only padding.
-    `.band.band.alkahf { --row: ${inner}px; display: flex; align-items: center; gap: ${GAP}px; direction: rtl; font-family: Tajawal, sans-serif; font-weight: 700; width: 100%; height: 100%; min-height: 0; box-sizing: border-box;`,
+    `.band.band.alkahf { --row: ${inner}px; display: flex; align-items: center; gap: ${GAP}px; direction: rtl; font-family: ${TAJAWAL_FAMILY}; font-weight: 700; width: 100%; height: 100%; min-height: 0; box-sizing: border-box;`,
     `  padding: var(--ay, 0px) calc(${PAD_RIGHT}px + var(--ax, 0px)) var(--ay, 0px) calc(${PAD_LEFT}px + var(--ax, 0px)); }`,
     '.alkahf > * { max-height: var(--row); min-height: 0; }',
     '.alkahf .text { flex: 1 1 auto; min-width: 0; height: var(--row); display: flex; align-items: center; gap: 10px; overflow: hidden; white-space: nowrap; }',
-    '.alkahf .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: "Aref Ruqaa", Tajawal, serif; font-weight: 700; font-size: 17px; line-height: var(--row); max-height: var(--row); color: var(--b-acc); }',
+    `.alkahf .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: ${AREF_RUQAA_FAMILY}; font-weight: 700; font-size: 17px; line-height: var(--row); max-height: var(--row); color: var(--b-acc); }`,
     '.alkahf .sub { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; font-weight: 400; line-height: var(--row); max-height: var(--row); color: var(--b-dim); }',
     `.alkahf .pic { flex: none; width: ${l.avatarWidth}px; height: ${l.avatarHeight}px; direction: ltr; }`,
     '.alkahf .pic svg { display: block; }',

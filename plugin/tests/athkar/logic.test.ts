@@ -8,6 +8,7 @@ import { glowAtTime, GLOW_MS, bandHeight, bandSvg, closeArea, coverFit, doneFit,
 import type { BandModel } from '../../src/features/athkar/band.ts'
 import { SIZE_DEFAULT, readOptions } from '../../src/config.ts'
 import { CHOICE_MARGIN, hitsFor, questionAreas } from '../../src/features/athkar/band.ts'
+import { TAJAWAL_FAMILY } from '../../src/shared/font/index.ts'
 
 test('morning runs 05:00 to 17:00, evening the rest', async () => {
   expect([4, 5, 12, 16, 17, 23, 0].map(periodAt)).toEqual(['evening', 'morning', 'morning', 'morning', 'evening', 'evening', 'evening'])
@@ -97,12 +98,13 @@ const model = (over: Partial<BandModel>): BandModel => ({
   end: 'e', endHint: 'h', now: 0, width: 900, height: 93, ...over,
 })
 
-test('every band picture fits the size limit and carries its fonts', async () => {
+test('every band picture fits the size limit and names the font stacks without embedding them', async () => {
   for (const sky of ['dawn', 'sunrise', 'day', 'rose', 'bluehour', 'crescent'] as const) {
     for (const phase of ['cover', 'reading', 'done'] as const) {
       const svg = bandSvg(model({ sky, phase, thikrId: '75', times: 1 }))
       expect(svg.length).toBeLessThan(131072)
-      expect(svg).toContain('font-family: "Tajawal"')
+      expect(svg).toContain(`--font-band: ${TAJAWAL_FAMILY}`)
+      expect(svg).not.toContain('@font-face')
     }
   }
   // The finale carries the stars and the rising dua; the done row after it is still.

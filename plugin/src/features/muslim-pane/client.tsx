@@ -35,6 +35,8 @@ const client: ClientModule<PaneModel, Local> = (props, surface) => {
   // A key with a modifier is not for the pane (or its search box).
   surface.onKey(e => { if (!e.ctrl && !e.meta) surface.post({ act: 'key', key: e.key }) })
 
+  // The desktop draws this Svg as a plain image (Claude Code 2.1.337+): it must
+  // not embed a font (the desktop then shows the alt text), so it names system fonts.
   const svg: SvgProps = { source: paneSvg(model, local.hover), width: model.width, height: paneHeight(model.folds, model.settings.state, model.settings.options, quranLayout(model), model.athkarMenu), alt: paneAlt(model) }
   return <Box width="100%">{h('Svg', svg)}</Box>
 }
